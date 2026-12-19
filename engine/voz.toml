@@ -1,0 +1,10 @@
+provider = "chatgpt:"
+decider = "local"
+# Let Codex resolve the account's default reasoning effort and model.
+codex_effort = ""
+stt = "off"
+stt_language = "pt"
+max_turns = 8
+confirmations = true
+drive_allowed = false
+log_sessions = false

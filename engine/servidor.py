@@ -1,0 +1,79 @@
+"""Freefall MCP over stdio. Route only to a running Freefall client, never to desktop fallback."""
+import asyncio, json, os, subprocess, sys
+from pathlib import Path
+from freefall.mcp import Bridge, build
+from freefall.server import socket_path
+
+ROOT = Path(__file__).resolve().parent
+PS = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+# Inspect the installed Freefall Python processes only. Do not copy tokens or command lines.
+SELECT = r"""
+$ErrorActionPreference='Stop'
+$session=(Get-Process -Id $PID).SessionId
+$py=$env:FFV_MCP_PY
+$voice=[regex]::Escape($env:FFV_MCP_VOICE)
+$omni=[regex]::Escape($env:FFV_MCP_OMNI)
+$found=foreach($p in Get-CimInstance Win32_Process -Filter "Name='python.exe'"){
+ if($p.SessionId -ne $session -or $p.ExecutablePath -ne $py){continue}
+ $cmd=$p.CommandLine
+ if($cmd -match ('(?i)\s"?(?:'+$voice+'|'+$omni+')"?\s+(\d+)\s*$')){
+  $port=[int]$Matches[1];$kind='voz'
+ }elseif($cmd -match '(?i)\s-m\s+freefall\.cli\s+serve(?:\s|$)'){
+  $port=8765
+  if($cmd -match '--port[= ]+(\d+)'){$port=[int]$Matches[1]}
+  $kind='freefall'
+ }else{continue}
+ if($port -lt 1 -or $port -gt 65535){continue}
+ $ep=Join-Path $env:USERPROFILE ('.freefall\control-'+$port+'.json')
+ if(!(Test-Path -LiteralPath $ep)){continue}
+ $ctl=[int]((Get-Content -LiteralPath $ep -Raw|ConvertFrom-Json).port)
+ $sockets=Get-NetTCPConnection -OwningProcess $p.ProcessId -LocalAddress 127.0.0.1 -ErrorAction SilentlyContinue
+ if(($sockets|Where-Object {$_.LocalPort -eq $ctl -and $_.State -eq 'Listen'}) -and ($sockets|Where-Object {$_.LocalPort -eq $port -and $_.State -eq 'Established'})){
+  [pscustomobject]@{kind=$kind;port=$port;control=$ctl}
+ }
+}
+ConvertTo-Json -Compress -InputObject @($found)
+"""
+def active():
+    env=dict(os.environ,FFV_MCP_PY=sys.executable,FFV_MCP_VOICE=str(Path(os.environ["LOCALAPPDATA"])/"FreefallVoz"/"ligacao.py"),FFV_MCP_OMNI=str(ROOT/"ligacao.py"))
+    result=subprocess.run([str(PS),"-NoLogo","-NoProfile","-NonInteractive","-Command",SELECT],
+        env=env,capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
+    if result.returncode: raise ValueError("Não foi possível verificar a sessão local do Freefall.")
+    rows=json.loads(result.stdout)
+    if len(rows)>1: raise ValueError("Há várias sessões do Freefall. Mantém apenas a pretendida.")
+    return rows[0] if rows else None
+
+class PrivateBridge(Bridge):
+    async def call(self,op,**args):
+        row=await asyncio.to_thread(active)
+        if not row:
+            if op=="tasks": return []
+            raise ValueError("Sem cliente Freefall ativo. A captura automática do ambiente de trabalho está desativada.")
+        path=socket_path(row["port"])
+        endpoint=json.loads(path.read_text(encoding="utf-8"))
+        if endpoint["port"]!=row["control"]: raise ValueError("A sessão mudou.")
+        conn=await self._open_windows(path)
+        if not conn: raise ValueError("A sessão terminou.")
+        reader,writer,token=conn
+        try:
+            if writer.get_extra_info("peername")[1]!=row["control"]: raise ValueError("A sessão mudou.")
+            writer.write(json.dumps(dict(op=op,token=token,**args)).encode()+b"\n")
+            await writer.drain()
+            data=json.loads(await asyncio.wait_for(reader.readline(),timeout=100))
+            if "error" in data: raise ValueError(data["error"])
+            if "value" not in data: raise ValueError("O cliente foi desligado.")
+            return data["value"]
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+server=build(bridge=PrivateBridge())
+
+@server.tool()
+async def freefall_status() -> dict:
+    """Check whether one live local Freefall or Freefall Voz client is connected. No screen capture."""
+    row=await asyncio.to_thread(active)
+    return dict(mcp="stdio",client=row["kind"] if row else None,connected=bool(row),desktop_fallback=False)
+
+if __name__=="__main__":
+    server.run(transport="stdio")

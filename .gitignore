@@ -1,0 +1,13 @@
+/out/
+/dist/
+/build/
+*.user
+*.bak
+*.pdb
+*.log
+*.env
+*.tmp
+.env*
+__pycache__/
+node_modules/
+.vs/

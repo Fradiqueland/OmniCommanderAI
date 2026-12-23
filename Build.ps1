@@ -19,6 +19,7 @@ if ($Test) {
     & $python tests\local_http.py $exe
     if ($LASTEXITCODE -ne 0) {throw 'HTTP tests failed'}
     & .\tests\Update.Tests.ps1
+    & .\tests\Modules.Tests.ps1
 }
 foreach ($name in 'README.md','NOTICE.md','docs') {
     if (Test-Path -LiteralPath $name) { Copy-Item -LiteralPath $name -Destination out -Recurse -Force }

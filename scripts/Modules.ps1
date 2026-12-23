@@ -1,11 +1,15 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([switch]$All, [switch]$Freefall, [switch]$Voice, [switch]$Commander)
+param([switch]$All, [switch]$Freefall, [switch]$Voice, [switch]$Commander, [switch]$UpdateCommander)
 
 $ErrorActionPreference = 'Stop'
+if ($UpdateCommander) {
+    if ($All -or $Freefall -or $Voice -or $Commander) { throw 'Usa -UpdateCommander isoladamente.' }
+    $Commander = $true
+}
 if ($All) { $Freefall = $Voice = $Commander = $true }
 if (-not ($Freefall -or $Voice -or $Commander)) {
-    throw 'Escolhe -All ou combina -Freefall, -Voice e -Commander.'
+    throw 'Escolhe -All, combina -Freefall, -Voice e -Commander ou usa apenas -UpdateCommander.'
 }
 if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or -not [Environment]::Is64BitOperatingSystem) {
     throw 'Os módulos requerem o Windows x64.'
@@ -134,34 +138,123 @@ function Install-Voice {
     Write-Output 'Módulo de voz instalado. Volta a abrir o OmniCommander AI.'
 }
 
-function Install-Commander {
-    $target = Join-Path $root 'modules'
-    $node = Resolve-Node
-    $index = 'node_modules\@wonderwhy-er\desktop-commander\dist\index.js'
-    if (Test-Path -LiteralPath (Join-Path $target $index) -PathType Leaf) {
-        Write-Output 'Já existe uma instalação local do Desktop Commander MCP.'
+# dist/index.js alone is identical in both releases. Fingerprint package.json
+# and all files in dist, using ordinal paths, forward slashes and UTF-8/LF.
+function Get-CommanderPins {
+    return @{
+        '0.3.7' = '3e8d96d5e142d566e961359637a522bcf25e3d786add81ad04b3984257b7d73c'
+        '0.3.9' = '84fed60137061dfc6d8a38115d557e24819bd6a088e20e63b3339607198e476e'
+    }
+}
+
+function Get-CommanderDigest([string]$Directory) {
+    $package = $Directory
+    foreach ($part in @('', 'node_modules', '@wonderwhy-er', 'desktop-commander')) {
+        if ($part) { $package = Join-Path $package $part }
+        $folder = Get-Item -LiteralPath $package -Force -ErrorAction Stop
+        if (-not $folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'O módulo não pode usar pastas redirecionadas.'
+        }
+    }
+    # Check each directory before descending, including on Windows PowerShell 5.1.
+    $pending = [Collections.Generic.Stack[string]]::new()
+    $pending.Push('package.json')
+    $pending.Push('dist')
+    $files = [Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
+    while ($pending.Count) {
+        $relative = $pending.Pop()
+        $path = Join-Path $package $relative
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'O módulo não pode usar ficheiros ou pastas redirecionados.'
+        }
+        if ($item.PSIsContainer) {
+            foreach ($child in (Get-ChildItem -LiteralPath $path -Force -ErrorAction Stop)) {
+                $pending.Push($relative + '/' + $child.Name)
+            }
+        } else {
+            $files.Add($relative, (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant())
+        }
+    }
+    $lines = foreach ($entry in $files.GetEnumerator()) {
+        $entry.Value + '  ' + $entry.Key + [char]10
+    }
+    $stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes(($lines -join '')))
+    try { return (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+    finally { $stream.Dispose() }
+}
+
+function Get-CommanderVersion([string]$Directory) {
+    $digest = Get-CommanderDigest $Directory
+    $pins = Get-CommanderPins
+    foreach ($version in $pins.Keys) {
+        if ($pins[$version] -eq $digest) { return $version }
+    }
+    throw 'Versão do Desktop Commander MCP desconhecida ou alterada. Verifica a pasta de módulos.'
+}
+
+function Assert-CommanderUpgrade([string]$Target, [string]$Installed) {
+    if ($Installed -ne '0.3.7') { throw 'A versão mudou durante a preparação. Atualização cancelada.' }
+    if (Get-ChildItem -LiteralPath $Target -Force | Where-Object { $_.Name -ne 'node_modules' }) {
+        throw 'A pasta de módulos contém outros ficheiros. Conserva-os antes de atualizar.'
+    }
+}
+
+function Publish-Commander([string]$Source, [string]$Target, [switch]$Upgrade) {
+    if ((Get-CommanderVersion $Source) -ne '0.3.9') { throw 'O pacote preparado não é o Desktop Commander MCP 0.3.9.' }
+    if (-not $Upgrade) {
+        [IO.Directory]::Move($Source, $Target)
         return
     }
-    if (Test-Path -LiteralPath $target) { throw "Pasta de módulos existente. Verifica $target antes de repetir." }
+
+    # Recheck after npm finishes. Keep the previous tree outside the temporary
+    # directory so cleanup cannot remove it, even if restoring it also fails.
+    Assert-CommanderUpgrade $Target (Get-CommanderVersion $Target)
+    $backup = $Target + '-backup-0.3.7-' + [guid]::NewGuid().ToString('N')
+    [IO.Directory]::Move($Target, $backup)
+    try {
+        [IO.Directory]::Move($Source, $Target)
+    } catch {
+        try { [IO.Directory]::Move($backup, $Target) }
+        catch { throw "Não consegui repor o módulo. A cópia anterior continua em $backup." }
+        throw
+    }
+    Write-Output "Cópia de segurança do Desktop Commander MCP 0.3.7 em $backup"
+}
+
+function Install-Commander([switch]$Upgrade) {
+    $target = Join-Path $root 'modules'
+    if (Test-Path -LiteralPath $target) {
+        $installed = Get-CommanderVersion $target
+        # Preparing an existing installation must still check or restore Node.js.
+        if (-not $Upgrade) { $null = Resolve-Node }
+        if ($installed -eq '0.3.9') {
+            Write-Output 'O Desktop Commander MCP 0.3.9 já está instalado.'
+            return
+        }
+        if (-not $Upgrade) {
+            Write-Warning "Mantive o Desktop Commander MCP $installed. Para atualizar, fecha os clientes MCP e usa -UpdateCommander."
+            return
+        }
+        Assert-CommanderUpgrade $target $installed
+    } elseif ($Upgrade) {
+        throw 'Não existe um módulo local para atualizar. Usa -Commander para instalar.'
+    }
+    $node = Resolve-Node
     Write-Warning 'O servidor MCP permite operações em ficheiros e processos. Ao iniciar, pode descarregar o Chrome para criar PDF se não encontrar Chrome ou Chromium.'
     $npm = Join-Path (Split-Path -Parent $node) 'node_modules\npm\bin\npm-cli.js'
-
     $modules = Join-Path $stage 'modules'
     $null = [IO.Directory]::CreateDirectory($modules)
-    $archive = Join-Path $stage 'desktop-commander-0.3.7.tgz'
-    Save-VerifiedFile 'https://registry.npmjs.org/@wonderwhy-er/desktop-commander/-/desktop-commander-0.3.7.tgz' $archive '1ca1f51604ed3bf06b2b124fa869778eaa69a5ffb03e4291701972bd6664cb4ce1dc5a50e0780f74c1434a22879bb4e39d5a69e64f84b11a372992efd1acb27c'
+    $archive = Join-Path $stage 'desktop-commander-0.3.9.tgz'
+    Save-VerifiedFile 'https://registry.npmjs.org/@wonderwhy-er/desktop-commander/-/desktop-commander-0.3.9.tgz' $archive '454aa20914d70b109f76792eecfc5a9c0755364739aab97eccbd21748666a0fda309934106898b2377b89b311665e424785151fae6ae15b3d224527c14da926b'
     # Do not run package install hooks, edit external MCP client settings or install globally.
     Push-Location -LiteralPath $modules
     try {
         & $node $npm --prefix $modules install --registry=https://registry.npmjs.org/ --ignore-scripts --include=optional --no-audit --no-fund --no-save $archive
         if ($LASTEXITCODE -ne 0) { throw 'A instalação pelo npm falhou.' }
     } finally { Pop-Location }
-    $entry = Join-Path $modules $index
-    if ((Get-FileHash -LiteralPath $entry -Algorithm SHA256).Hash -ne '7e58b9d5d64732ff8cd77cd477de30751feb6b59bc2353dfaa78825f015b2f2b') {
-        throw 'O ficheiro de arranque do pacote não corresponde à versão verificada.'
-    }
-    [IO.Directory]::Move($modules, $target)
-    Write-Output 'Desktop Commander MCP 0.3.7 instalado. Reinicia a ligação MCP.'
+    Publish-Commander -Source $modules -Target $target -Upgrade:$Upgrade
+    Write-Output 'Desktop Commander MCP 0.3.9 instalado. Reinicia a ligação MCP.'
 }
 
 $stage = Join-Path $root ('.m-' + [Guid]::NewGuid().ToString('N').Substring(0, 16))
@@ -171,7 +264,7 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = $previousTls -bor [Net.SecurityProtocolType]::Tls12
     if ($Freefall) { Install-Freefall }
     if ($Voice) { Install-Voice }
-    if ($Commander) { Install-Commander }
+    if ($Commander) { Install-Commander -Upgrade:$UpdateCommander }
 } finally {
     [Net.ServicePointManager]::SecurityProtocol = $previousTls
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }

@@ -40,7 +40,7 @@ O instalador procura o motor local e, a seguir, uma instalação em `%ProgramFil
 
 ## Desktop Commander MCP
 
-O servidor pode ler e alterar ficheiros e executar processos com os teus privilégios. Usa-o apenas com clientes de confiança. **Ao iniciar a ligação ou testar as ferramentas**, o servidor 0.3.7 pode descarregar o Chrome em segundo plano para produzir PDF se não encontrar Chrome ou Chromium. O Brave por si só pode não evitar este download.
+O servidor pode ler e alterar ficheiros e executar processos com os teus privilégios. Usa-o apenas com clientes de confiança. **Ao iniciar a ligação ou testar as ferramentas**, o servidor 0.3.9 pode descarregar o Chrome em segundo plano para produzir PDF se não encontrar Chrome ou Chromium. O Brave por si só pode não evitar este download.
 
 A preparação procura o Node.js com npm na pasta privada e em `%ProgramFiles%\nodejs`. Reutiliza a versão 22.12.0 ou posterior. Caso contrário, obtém o [Node.js 24.24.0 LTS x64](https://nodejs.org/dist/v24.24.0/), verifica o SHA-256 do ZIP oficial e extrai o motor em `%LOCALAPPDATA%\OmniCommanderAI\node`. Para indicar uma instalação personalizada, define `OMNI_NODE` com o caminho absoluto para o `node.exe` no ambiente do instalador e do cliente MCP.
 
@@ -48,7 +48,21 @@ A preparação procura o Node.js com npm na pasta privada e em `%ProgramFiles%\n
 .\scripts\Modules.ps1 -Commander
 ```
 
-O script usa o npm numa pasta privada do utilizador, `%LOCALAPPDATA%\OmniCommanderAI\modules`. O arquivo principal [Desktop Commander MCP 0.3.7](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.7) é verificado por SHA-512 e a entrada por SHA-256. A [atestação publicada pelo npm](https://registry.npmjs.org/-/npm/v1/attestations/@wonderwhy-er%2fdesktop-commander@0.3.7) aponta para o repositório `wonderwhy-er/DesktopCommanderMCP` na etiqueta `v0.3.7`. O npm resolve as dependências transitivas no momento da instalação, com verificações de integridade do registo e sem executar scripts de instalação. O espaço utilizado varia conforme as dependências. O pacote mantém as suas próprias definições e ligações de rede.
+O script instala o [Desktop Commander MCP 0.3.9](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9) em `%LOCALAPPDATA%\OmniCommanderAI\modules`. **Se já tens a 0.3.7**, tanto `-Commander` como `-All` conservam essa versão. Para atualizares só este módulo, fecha o OmniCommander e os clientes MCP e executa o comando seguinte.
+
+```powershell
+.\scripts\Modules.ps1 -UpdateCommander
+```
+
+O instalador prepara a nova versão numa pasta temporária. Verifica a versão atual antes de a substituir e guarda uma cópia em `modules-backup-0.3.7-…`, ao lado de `modules`. Se a troca falhar, tenta repor a pasta anterior. Para regressares à 0.3.7 mais tarde, fecha os clientes, muda o nome de `modules` para um nome livre e dá o nome `modules` à cópia que o instalador indicou. Volta a abrir a ligação MCP.
+
+O instalador recusa versões desconhecidas, ligações simbólicas nos caminhos verificados e ficheiros adicionais na raiz de `modules` durante a atualização. Uma instalação global ou indicada em `OMNI_COMMANDER_SERVER` fica intacta. O pacote mantém as suas próprias definições e ligações de rede.
+
+### Origem e integridade
+
+O script confere o SHA-512 do arquivo do npm e, após a extração, verifica `package.json` e todos os ficheiros de `dist`. O ficheiro de arranque é igual nas duas versões. A verificação dos 313 ficheiros também distingue os restantes componentes. A [atestação do npm](https://registry.npmjs.org/-/npm/v1/attestations/@wonderwhy-er%2fdesktop-commander@0.3.9) identifica [o código da versão 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/tree/71c34b2b79521643f6fbc40f9ee6bf831f03f796).
+
+O npm resolve as dependências transitivas no momento da instalação, sem executar os scripts dos pacotes. Essas dependências podem mudar entre instalações e ficam fora da verificação dos 313 ficheiros. Reserva espaço para ambas as versões até confirmares que a atualização funciona.
 
 Consulta [as instruções MCP](mcp.md) para ligar um cliente. A instalação local não associa uma conta remota.
 

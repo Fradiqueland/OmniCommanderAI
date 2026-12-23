@@ -104,9 +104,10 @@ function Test-Voice([string]$Path) {
                        'whisper\Release\ggml.dll', 'whisper\Release\ggml-base.dll', 'whisper\Release\whisper.dll')) {
         if (-not (Test-Path -LiteralPath (Join-Path $Path $name) -PathType Leaf)) { return $false }
     }
-    # Earlier whisper.cpp releases have the same filenames but no streaming VAD export.
+    # Check both streaming API names without loading an existing DLL.
     $dll = [IO.File]::ReadAllBytes((Join-Path $Path 'whisper\Release\whisper.dll'))
-    return [Text.Encoding]::ASCII.GetString($dll).Contains('whisper_vad_detect_speech_no_reset')
+    $names = [Text.Encoding]::ASCII.GetString($dll)
+    return ($names.Contains('whisper_vad_detect_speech_no_reset') -and $names.Contains('whisper_vad_reset_state'))
 }
 
 function Install-Voice {

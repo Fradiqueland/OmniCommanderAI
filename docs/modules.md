@@ -20,7 +20,7 @@ O processo preserva os módulos concluídos se um componente posterior falhar. P
 .\scripts\Modules.ps1 -Voice
 ```
 
-O instalador procura primeiro o conjunto de voz próprio e depois os ficheiros compatíveis já presentes em `%LOCALAPPDATA%\FreefallVoz`. Se encontrares a mensagem de reutilização, conserva a pasta do Freefall Voz. O instalador verifica a presença dos ficheiros e da função de deteção de fala. Não volta a autenticar a origem de uma instalação existente.
+O instalador procura primeiro o conjunto de voz próprio e depois os ficheiros compatíveis já presentes em `%LOCALAPPDATA%\FreefallVoz`. Se encontrares a mensagem de reutilização, conserva a pasta do Freefall Voz. O instalador procura os ficheiros e os nomes das funções de deteção de fala e reinicialização do detetor. Não volta a autenticar a origem de uma instalação existente.
 
 Numa instalação nova, o script descarrega cerca de 157 MB e guarda **159 MB** em `%LOCALAPPDATA%\OmniCommanderAI\voice`. Reserva margem para a extração temporária. Os componentes ficam fora do executável e não exigem uma segunda cópia do modelo em cada atualização.
 

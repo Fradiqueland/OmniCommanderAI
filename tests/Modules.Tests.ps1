@@ -106,6 +106,27 @@ try {
         throw 'Unexpected download or settings change'
     }
     Write-Output 'PASS module verification, explicit upgrade, rollback, backup and settings'
+
+    # These are text fixtures only. Test-Voice must never load or execute them.
+    $voice = Join-Path $root 'voice'
+    $release = Join-Path $voice 'whisper/Release'
+    $null = [IO.Directory]::CreateDirectory($release)
+    foreach ($model in 'ggml-base.bin', 'ggml-silero-v5.1.2.bin') {
+        [IO.File]::WriteAllText((Join-Path $voice $model), 'fixture')
+    }
+    foreach ($name in 'whisper-cli.exe', 'ggml.dll', 'ggml-base.dll') {
+        [IO.File]::WriteAllText((Join-Path $release $name), 'fixture')
+    }
+    $dll = Join-Path $release 'whisper.dll'
+    $detect = 'whisper_vad_detect_speech_no_reset'
+    $reset = 'whisper_vad_reset_state'
+    foreach ($one in $detect, $reset) {
+        [IO.File]::WriteAllText($dll, $one)
+        if (Test-Voice $voice) { throw 'Accepted incomplete streaming VAD' }
+    }
+    [IO.File]::WriteAllText($dll, $detect + [char]0 + $reset)
+    if (-not (Test-Voice $voice)) { throw 'Expected both streaming VAD functions' }
+    Write-Output 'PASS voice module compatibility'
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
 }

@@ -87,7 +87,8 @@ namespace Omni {
         }
         public static int Test(){
             // No microphone, external providers, network or active window required for core tests.
-            if(!Voz.StopPhrase("Omni, terminar conversa!")||Voz.StopPhrase("escreve terminar conversa no documento")||
+            if(!Voz.StopPhrase("Omni, terminar conversa!")||!Voz.StopPhrase("Termina a conversa.")||
+               !Voz.StopPhrase("Por favor, parar.")||Voz.StopPhrase("escreve terminar conversa no documento")||
                !Motor.ClickRequest("Clica no botão")||Motor.ClickRequest("não cliques")||
                Motor.Quote("a \"b\"")!="\"a \\\"b\\\"\""||Preferences.Parse("{\"Pause\":2}").Pause!=2||
                !Encoding.UTF8.GetString(Resource("voz.toml")).Contains("confirmations = true")||

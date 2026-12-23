@@ -105,6 +105,7 @@ sealed class Frase : IDisposable {
  const CallingConvention C=CallingConvention.Cdecl;
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr LoadLibraryEx(string file,IntPtr reserved,int flags);
  [DllImport("whisper.dll",CallingConvention=C)] static extern IntPtr whisper_vad_init_from_file_with_params(string path,Options options);
+ [DllImport("whisper.dll",CallingConvention=C)] static extern void whisper_vad_reset_state(IntPtr ctx);
  [DllImport("whisper.dll",CallingConvention=C)] [return:MarshalAs(UnmanagedType.I1)] static extern bool whisper_vad_detect_speech_no_reset(IntPtr ctx,float[] samples,int n);
  [DllImport("whisper.dll",CallingConvention=C)] static extern int whisper_vad_n_probs(IntPtr ctx);
  [DllImport("whisper.dll",CallingConvention=C)] static extern IntPtr whisper_vad_probs(IntPtr ctx);
@@ -126,6 +127,10 @@ sealed class Frase : IDisposable {
   if(ggml_backend_dev_count().ToUInt64()==0)throw new Exception("O processador de áudio não está disponível.");
   context=whisper_vad_init_from_file_with_params(Path.Combine(Motor.root,"ggml-silero-v5.1.2.bin"),new Options{threads=1});
   if(context==IntPtr.Zero)throw new Exception("Falhou a inicialização do detetor de voz.");
+  // The streaming API keeps the previous LSTM state. Clear it once per
+  // recording, never between the 32 ms frames of the same utterance.
+  try{whisper_vad_reset_state(context);}
+  catch{Dispose();throw;}
  }
  public void Feed(byte[] pcm,int pos){
   for(int j=0;j<512;j++)samples[j]=BitConverter.ToInt16(pcm,pos+j*2)/32768f;

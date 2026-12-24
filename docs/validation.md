@@ -21,15 +21,32 @@ O [lançamento oficial](https://github.com/walidboulanouar/freefall/releases/tag
 
 O Windows passa a identificar configurações de modelo inválidas logo ao iniciar. O fornecedor [continua a aceitar `chatgpt:`](https://github.com/walidboulanouar/freefall/blob/v0.3.1/src/freefall/providers/__init__.py) para herdar o modelo. O Freefall agora interrompe mais repetições e exige confirmação para campos sensíveis, pagamentos e novos envios de mensagens. Essas proteções podem interromper automatismos. As janelas de gestores de palavras-passe conhecidos ficam ocultas nas capturas por predefinição. Não contes com essa proteção para cofres em páginas ou extensões do navegador. Os pedidos podem conter dados sensíveis. As alterações à transferência de modelos de fala são para macOS e o novo comando de paragem é para Linux.
 
+#### Resultados da integração
+
+O [ensaio em Windows Server 2022 x64](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/51475823001) usou a versão 0.1.0 com módulos opcionais. O ZIP serve para testes desta base. Uma edição com motores próprios requer uma avaliação separada.
+
 | Ensaio isolado | Resultado e limites |
 | --- | --- |
-| Instalação | Verificámos as imagens dos dois MSI com `msiextract` em Linux. O PowerShell reconheceu os 2 546 e os 2 548 ficheiros, respetivamente. Com a extração simulada a partir dessas imagens, passaram a preparação inicial, a atualização opcional, a repetição, a reposição manual e automática e a preservação das preferências. Foram recusados um MSI incorreto, uma alteração no código e uma ligação simbólica. |
-| MCP por stdio | Com o Desktop Commander 0.3.9 e o código dos dois MSI, mantiveram-se os nomes e os esquemas de entrada de 36 ferramentas. Passaram leitura, escrita, edição, deslocação e recusa fora da pasta de ensaio. Com a lista de sessões Windows simulada como vazia, o Freefall devolveu o estado desligado e a lista vazia e recusou consultar uma tarefa. |
+| Windows Installer | O Windows extraiu os dois MSI com `/a`. O PowerShell reconheceu os 2 546 e os 2 548 ficheiros. Passaram a conservação da 0.3.0, a atualização explícita, a nova execução, a cópia única e a preservação das preferências. |
+| Recuperação | Também extraímos as imagens com `msiextract` em Linux. O instalador recusou um MSI incorreto, um ficheiro alterado e uma ligação simbólica. A preparação inicial e a reposição manual e automática passaram com a extração substituída pela cópia das imagens verificadas. |
+| MCP por stdio | O executável Windows em Mono, o Desktop Commander 0.3.9 e o código de cada MSI mantiveram os nomes e os esquemas de entrada de 36 ferramentas. Passaram leitura, escrita, edição, deslocação e recusa fora da pasta de ensaio. |
+| Controlo local | Com a lista de sessões Windows simulada como vazia, o Freefall manteve a captura desligada. Com uma sessão sintética em modo de simulação, o protocolo local recusou retomar sem imagem atualizada. Com uma imagem nova, o segundo pedido terminou e o primeiro permaneceu parado. |
 | Codex | Nos pedidos de voz e planeamento, o fornecedor oficial omitiu modelo e esforço. O controlo explícito transmitiu ambos. O transporte simulado não verifica a conta nem a seleção final do Codex. |
 | Brave | Nas duas versões, uma página local no Brave Linux sem interface recebeu exatamente um clique por cor em três pedidos. Repetições concorrentes, perda de confirmação e um quarto pedido interrompido não produziram cliques adicionais. Um adaptador escolheu os alvos. Falta a sequência completa de voz, modelo visual e cliente Windows. |
-| Português de Portugal | A deteção de fala delimitou 22 amostras sintéticas com pausa de 1,3 s, incluindo a primeira após 65 s de silêncio. Das três frases de paragem identificadas no conjunto principal de 17, duas ativaram a paragem. «Terminar conversa» foi transcrita como «Primeira conversa». A escuta pôde recomeçar no ensaio. Um pedido longo passou de cerca de 20 s para 8 s ao aplicar uma pausa de 0,5 s. A paragem manual continua necessária. |
 
-Para repetir o teste dos MSI numa máquina Windows x64 de ensaio, executa `.\tests\Freefall.Image.Tests.ps1` na raiz do repositório. O teste transfere as duas imagens, verifica os resumos antes de usar `msiexec /a`, usa uma pasta temporária e verifica a integração com o Python de cada imagem. Os pedidos ao Codex e os cliques usam dados sintéticos. Não abre aplicações nem inicia uma sessão de voz. O cálculo dos resumos das pastas usa o formato descrito abaixo para o Desktop Commander, aqui aplicado a todos os ficheiros da pasta `Freefall`.
+#### Voz em português de Portugal
+
+O executável Windows em Mono usou as bibliotecas Linux de whisper.cpp 1.9.2 e os modelos verificados do instalador. O detetor delimitou 22 amostras sintéticas. A primeira começou após 65 s de silêncio. As quatro pausas da interface (0,8, 1,3, 2 e 3 s) conservaram o mesmo áudio nas 22 amostras. As quatro opções conservaram um pedido longo de cerca de 20 s. Uma pausa experimental de 0,5 s cortou esse pedido aos 8 s.
+
+**A paragem por voz continua a exigir atenção.** Das três frases de paragem identificadas no conjunto principal de 17, duas ativaram a paragem. «Terminar conversa» foi transcrita como «Primeira conversa». Também houve erros em pedidos de clique. A interrupção manual de uma transcrição em curso e o reinício explícito da escuta passaram. Mantém a paragem manual disponível. Estes resultados e os do ensaio anterior usam conjuntos diferentes e não demonstram uma melhoria de reconhecimento.
+
+#### Repetir os testes
+
+Na raiz do repositório, numa máquina Windows x64 de ensaio, executa `.\tests\Freefall.Image.Tests.ps1`. Em alternativa, no GitHub Actions, escolhe **Windows x64**, o ramo a testar e a opção de validar os dois MSI. Essa opção está desligada por predefinição.
+
+O teste transfere as duas imagens, verifica os resumos antes de usar `msiexec /a`, usa uma pasta temporária e verifica a integração com o Python de cada imagem. Os pedidos ao Codex e os cliques usam dados sintéticos. Não abre aplicações nem inicia uma sessão de voz. O cálculo dos resumos das pastas usa o formato descrito abaixo para o Desktop Commander, aqui aplicado a todos os ficheiros da pasta `Freefall`.
+
+A [bateria Python oficial da 0.3.1](https://github.com/walidboulanouar/freefall/tree/v0.3.1/tests) foi executada separadamente com Python 3.12 em Linux, sem acesso à rede externa. Dos 7 428 casos recolhidos, 7 388 passaram e 40 foram ignorados pelo projeto. A contagem inclui dez testes recuperados com PowerShell e ShellCheck. As omissões dependem do sistema operativo, do idioma do terminal ou de ficheiros ausentes da publicação.
 
 ### Desktop Commander MCP 0.3.9 · 23 de dezembro de 2026
 

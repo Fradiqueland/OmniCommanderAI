@@ -16,6 +16,8 @@ Controla uma janela pelo microfone, organiza ficheiros e usa ferramentas MCP na 
 4. Para usar o assistente e o controlo visual, inicia sessão no Codex da Microsoft Store com a tua conta do ChatGPT. Em **Preferências**, escolhe **Verificar conta Codex**. O fornecedor visual herda o modelo e o nível de raciocínio que o Codex aplicar à sessão.
 5. Experimenta primeiro **Simular** com uma janela sem dados confidenciais. Usa **Executar** para permitir ações reais.
 
+**Já tens os módulos opcionais instalados?** A preparação mantém as versões reconhecidas. Consulta como [atualizar o Freefall](docs/modules.md#atualizar-o-motor-privado) ou o [Desktop Commander MCP](docs/modules.md#desktop-commander-mcp) com cópia de segurança.
+
 A aplicação inicia manualmente. A escuta e o botão flutuante começam desligados. Para instalar um atalho no menu Iniciar, segue o [guia de instalação](docs/updates.md).
 
 ## Uma caixa para voz e texto

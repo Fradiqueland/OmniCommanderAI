@@ -1,17 +1,23 @@
 """Run with the validated Freefall Python image. Never start Codex or a desktop client."""
 import ast
 import asyncio
+import os
 from pathlib import Path
 import re
+import runpy
 import tempfile
 from types import SimpleNamespace as NS
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+from freefall.brain import RunResult
 from freefall.clock import SessionClock
 from freefall.commands import parse_line
-from freefall.config import load_config
+from freefall.config import Config, load_config
 from freefall.providers import chatgpt, get_provider
+from freefall.server import Hub, _start_windows_control
 from freefall.server.dispatch import WireSink
+from freefall.server.session import Session
+from freefall.types import Frame
 
 
 ENGINE = Path(__file__).resolve().parents[1] / "engine"
@@ -123,6 +129,51 @@ async def check_clicks(bridge, targets, click):
     print("PASS three consecutive requests, concurrent repeats, lost acknowledgement and stop")
 
 
+async def check_control(work):
+    # Use the release's authenticated loopback protocol with a synthetic session.
+    # No process enumeration, account, capture backend or desktop input.
+    cfg = Config(provider="fake:demo", log_sessions=False)
+    hub = Hub(cfg)
+    session = Session(cfg, ws=NS(), task_ids=hub.task_ids)
+    session.emit = AsyncMock()
+    hub.sessions.add(session)
+    endpoint = Path(work) / "control.json"
+    with patch.dict(os.environ, SystemRoot=os.environ.get("SystemRoot", work)):
+        server = runpy.run_path(str(ENGINE / "servidor.py"))
+    bridge = server["PrivateBridge"]()
+
+    async def finish(_):
+        return RunResult("done", summary="teste", turns=1)
+
+    try:
+        async with await _start_windows_control(hub, endpoint) as control:
+            port = control.server.sockets[0].getsockname()[1]
+            row = dict(kind="freefall", port=8765, control=port)
+            with patch.dict(bridge.call.__globals__, active=lambda: row, socket_path=lambda p: endpoint):
+                assert (await server["freefall_status"]())["connected"]
+                assert await bridge.call("tasks") == []
+                assert await bridge.call("set_mode", mode="dry-run") == {"mode": "dry-run"}
+                first = session.tasks.add("Primeiro pedido", activate=True)
+                session.current = first.id
+                assert (await bridge.call("task_status", id=first.id))["state"] == "active"
+                assert (await bridge.call("stop"))["stopped"]
+                assert (await bridge.call("task_status", id=first.id))["outcome"] == "stopped"
+                assert session.fresh_after is not None
+
+                session.ring.push(Frame(b"fixture", 80, 60, session.clock.now()))
+                second = session.tasks.add("Novo pedido", activate=True)
+                session.current = second.id
+                brain = NS(run=finish, cfg=NS(guide=False), said=[])
+                await session.plan(brain, second)
+                assert first.id != second.id
+                assert (await bridge.call("task_status", id=second.id))["outcome"] == "completed"
+                assert (await bridge.call("task_status", id=first.id))["outcome"] == "stopped"
+    finally:
+        await bridge.close()
+        await session.close()
+    print("PASS private Freefall control, stop, fresh frame and independent task outcomes")
+
+
 async def main():
     async def record_only(x, y):
         pass
@@ -130,6 +181,7 @@ async def main():
     with tempfile.TemporaryDirectory() as work:
         bridge = adapter(work)
         await check_provider(bridge)
+        await check_control(work)
         await check_clicks(bridge, [(90, 60), (220, 60), (350, 60), (90, 60)], record_only)
 
 

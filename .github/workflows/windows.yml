@@ -1,6 +1,11 @@
 name: Windows x64
 on:
   workflow_dispatch:
+    inputs:
+      freefall_images:
+        description: 'Validar as duas imagens MSI oficiais do Freefall em pastas temporárias'
+        type: boolean
+        default: false
   push:
     branches: [main]
 permissions:
@@ -19,6 +24,10 @@ jobs:
       - name: Compilar e testar
         shell: powershell
         run: .\Build.ps1 -Test
+      - name: Validar a atualização do Freefall no Windows
+        if: github.event_name == 'workflow_dispatch' && inputs.freefall_images
+        shell: powershell
+        run: .\tests\Freefall.Image.Tests.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: OmniCommanderAI-Windows-x64

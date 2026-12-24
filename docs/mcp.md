@@ -4,7 +4,7 @@ A versão 0.1.0 junta as ferramentas dos servidores locais Freefall e Desktop Co
 
 ## 1. Preparar e testar
 
-No perfil completo podes instalar os [módulos compatíveis](modules.md). A voz é opcional. **Ao testar ou ligar o Desktop Commander MCP 0.3.7, o próprio módulo pode descarregar o Chrome** se não encontrar Chrome ou Chromium para produzir ficheiros PDF. Isto também se aplica à instalação global do npm.
+No perfil completo podes instalar os [módulos compatíveis](modules.md). A voz é opcional. **Ao testar ou ligar o Desktop Commander MCP 0.3.9, o próprio módulo pode descarregar o Chrome** se não encontrar Chrome ou Chromium para produzir ficheiros PDF. Isto também se aplica à instalação global do npm.
 
 Numa instalação normal, executa no PowerShell do Windows.
 

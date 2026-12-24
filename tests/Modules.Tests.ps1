@@ -1,16 +1,7 @@
 ﻿#requires -Version 5.1
 # No network, npm, changes to the user's profile or system-wide installation.
 $ErrorActionPreference = 'Stop'
-$scriptPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/Modules.ps1'
-$tokens = $errors = $null
-$ast = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
-if ($errors.Count) { throw ($errors | Out-String) }
-# Import the implementation without running the Windows bootstrap or the installer.
-foreach ($item in $ast.EndBlock.Statements) {
-    if ($item -is [Management.Automation.Language.FunctionDefinitionAst]) {
-        . ([scriptblock]::Create($item.Extent.Text))
-    }
-}
+. (Join-Path $PSScriptRoot 'ModuleFunctions.ps1')
 
 $official = Get-CommanderPins
 if ($official.Count -ne 2 -or $official['0.3.7'] -eq $official['0.3.9'] -or
@@ -106,6 +97,103 @@ try {
         throw 'Unexpected download or settings change'
     }
     Write-Output 'PASS module verification, explicit upgrade, rollback, backup and settings'
+
+    # A fake MSI extractor writes inert fixtures only. No Windows Installer, network
+    # or binary execution. The precomputed pins cover all three files in each tree.
+    $ffPins = Get-FreefallPins
+    if ($ffPins.Count -ne 2 -or $ffPins['0.3.0'] -eq $ffPins['0.3.1'] -or
+        $ffPins['0.3.0'] -notmatch '^[a-f0-9]{64}$' -or $ffPins['0.3.1'] -notmatch '^[a-f0-9]{64}$') {
+        throw 'Missing Freefall release fingerprints'
+    }
+    function Get-FreefallPins {
+        return @{
+            '0.3.0' = '0d76dc73d94c47e09d2816780e96f24d147996847dbc248b5923eeb79a476afe'
+            '0.3.1' = 'b6bf48411349c43eb4b31f586925f6bc460de2994b0b0991e9b6e0245b3961ac'
+        }
+    }
+    function New-FreefallTree($Directory, $Version) {
+        $bin = Join-Path $Directory 'bin'
+        $py = Join-Path $Directory 'brain/python'
+        $lib = Join-Path $py 'Lib/site-packages/freefall'
+        $null = [IO.Directory]::CreateDirectory($bin)
+        $null = [IO.Directory]::CreateDirectory($lib)
+        [IO.File]::WriteAllText((Join-Path $bin 'freefall-windows.exe'), 'test')
+        [IO.File]::WriteAllText((Join-Path $py 'python.exe'), 'python')
+        [IO.File]::WriteAllText((Join-Path $lib 'cli.py'), $Version)
+    }
+    $programs = Join-Path $root 'programs'
+    $external = Join-Path $programs 'Freefall'
+    $parent = Join-Path $root 'runtime-freefall'
+    $private = Join-Path $parent 'Freefall'
+    $fixture.mode = 'normal'
+    function Save-VerifiedFile($Url,$Path,$Digest) {
+        if ($Url -ne 'https://github.com/walidboulanouar/freefall/releases/download/v0.3.1/Freefall-windows-x64.msi' -or
+            $Path -ne (Join-Path $stage 'Freefall-windows-x64.msi') -or
+            $Digest -ne 'b77bcde14680b6ed3bdc911cbbb604e88d149e8f4d581507bfbb9a40cf45cddc') {
+            throw 'Unexpected Freefall source'
+        }
+        $fixture.downloads++
+    }
+    function Start-Process($FilePath,$ArgumentList,[switch]$Wait,[switch]$PassThru) {
+        $image = Join-Path $stage 'ff'
+        $msi = Join-Path $stage 'Freefall-windows-x64.msi'
+        if ($FilePath -ne (Join-Path $env:SystemRoot 'System32/msiexec.exe') -or -not $Wait -or -not $PassThru -or
+            $ArgumentList -ne ('/a "{0}" /qn /norestart TARGETDIR="{1}"' -f $msi,$image)) { throw 'Unexpected MSI invocation' }
+        if ($fixture.mode -eq 'failed') { return @{ ExitCode=1603 } }
+        $folder = if ($fixture.mode -eq 'flat') { 'Freefall' } else { 'PFiles64/Freefall' }
+        $tree = Join-Path $image $folder
+        New-FreefallTree $tree '0.3.1'
+        if ($fixture.mode -eq 'bad') { [IO.File]::WriteAllText((Join-Path $tree 'bin/freefall-windows.exe'), 'changed') }
+        if ($fixture.mode -eq 'race') { [IO.File]::WriteAllText((Join-Path $private 'user.txt'), 'keep') }
+        return @{ ExitCode=0 }
+    }
+    $originalSystemRoot = $env:SystemRoot
+    try {
+        if (-not $env:SystemRoot) { $env:SystemRoot = $root }
+        Assert-Rejected { Install-Freefall -Upgrade } 'missing private Freefall'
+        New-FreefallTree $external '0.3.0'
+        Install-Freefall
+        Assert-Rejected { Install-Freefall -Upgrade } 'external upgrade'
+        if ($fixture.downloads -or (Test-Path -LiteralPath $private) -or (Get-FreefallVersion $external) -ne '0.3.0') {
+            throw 'Changed external installation'
+        }
+        [IO.Directory]::Move($external, (Join-Path $root 'saved-external'))
+        $fixture.mode = 'flat'
+        Install-Freefall
+        Install-Freefall
+        Install-Freefall -Upgrade
+        if ($fixture.downloads -ne 1 -or (Get-FreefallVersion $private) -ne '0.3.1') { throw 'Freefall initial install or idempotence' }
+        [IO.Directory]::Move($private, (Join-Path $root 'saved-private'))
+        New-FreefallTree $private '0.3.0'
+        Install-Freefall
+        $userFile = Join-Path $private 'user.txt'
+        [IO.File]::WriteAllText($userFile, 'keep')
+        Assert-Rejected { Install-Freefall -Upgrade } 'unknown files'
+        if ($fixture.downloads -ne 1 -or [IO.File]::ReadAllText($userFile) -ne 'keep') { throw 'Changed custom runtime' }
+        [IO.File]::Delete($userFile)
+        foreach ($mode in 'failed','bad','race') {
+            $fixture.mode = $mode
+            Assert-Rejected { Install-Freefall -Upgrade } $mode
+            if ($mode -eq 'race') {
+                if ([IO.File]::ReadAllText($userFile) -ne 'keep') { throw 'Lost concurrent change' }
+                [IO.File]::Delete($userFile)
+            }
+            if ((Get-FreefallVersion $private) -ne '0.3.0') { throw 'Lost previous Freefall' }
+            Remove-Item -LiteralPath (Join-Path $stage 'ff') -Recurse -Force
+        }
+        $fixture.mode = 'normal'
+        Install-Freefall -Upgrade
+        $copies = @(Get-ChildItem -LiteralPath $parent -Filter 'Freefall-backup-0.3.0-*')
+        if ($fixture.downloads -ne 5 -or $copies.Count -ne 1 -or (Get-FreefallVersion $copies[0].FullName) -ne '0.3.0' -or
+            (Get-FreefallVersion $private) -ne '0.3.1' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+            throw 'Freefall upgrade, backup or settings'
+        }
+        [IO.File]::Delete((Join-Path $private 'brain/python/python.exe'))
+        Assert-Rejected { Install-Freefall } 'missing Python'
+        Write-Output 'PASS Freefall private install, external reuse, integrity, explicit upgrade, backup and settings'
+    } finally {
+        $env:SystemRoot = $originalSystemRoot
+    }
 
     # These are text fixtures only. Test-Voice must never load or execute them.
     $voice = Join-Path $root 'voice'

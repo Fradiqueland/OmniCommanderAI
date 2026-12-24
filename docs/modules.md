@@ -36,7 +36,23 @@ Os três downloads têm SHA-256 fixado no script. O ditado é processado localme
 .\scripts\Modules.ps1 -Freefall
 ```
 
-O instalador procura o motor local e, a seguir, uma instalação em `%ProgramFiles%\Freefall`. Se não encontrar os ficheiros necessários, descarrega o [MSI oficial do Freefall 0.3.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.0), verifica o SHA-256 e usa o Windows Installer em modo de extração administrativa (`/a`). Esta operação guarda os ficheiros e o Python incorporado em `%LOCALAPPDATA%\OmniCommanderAI\runtime-freefall\Freefall`, sem criar atalhos do Freefall nem alterar o PATH. Uma política empresarial que bloqueie a extração de MSI pode impedir esta etapa. Confirma a compatibilidade das novas versões antes de ativar a execução automática.
+O instalador procura primeiro o motor privado em `%LOCALAPPDATA%\OmniCommanderAI\runtime-freefall\Freefall`. Se existir apenas a instalação em `%ProgramFiles%\Freefall`, reutiliza-a quando encontra o cliente, o Python e a interface de comandos. A gestão e a verificação dessa instalação externa ficam a cargo do Freefall.
+
+Numa instalação nova, o script transfere o [MSI oficial do Freefall 0.3.1 para Windows x64](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.1). Confere o SHA-256, usa o Windows Installer para extrair uma imagem privada (`/a`) e verifica os 2 548 ficheiros antes de os colocar na pasta definitiva. O script mantém o PATH e os atalhos do Windows. Uma política empresarial pode bloquear a extração. O cliente Windows continua em pré-visualização e o MSI ainda não tem assinatura digital.
+
+### Atualizar o motor privado
+
+**Se já tiveres o Freefall 0.3.0**, as opções `-Freefall` e `-All` mantêm essa versão. Para atualizar só o motor privado, fecha o OmniCommander e os clientes MCP. Reserva espaço para a nova cópia, o MSI e a extração temporária. Executa o comando seguinte na pasta do OmniCommander.
+
+```powershell
+.\scripts\Modules.ps1 -UpdateFreefall
+```
+
+O script volta a verificar a pasta antiga depois de preparar a nova. Recusa versões desconhecidas, ficheiros em falta, modificados ou adicionais e ligações simbólicas na árvore verificada. Se já tiveres a 0.3.1, termina sem nova transferência. As preferências ficam fora da pasta substituída.
+
+O instalador guarda a cópia anterior em `runtime-freefall\Freefall-backup-0.3.0-…` e tenta repô-la se a troca falhar. Para voltares à 0.3.0 mais tarde, fecha a aplicação e os clientes, muda o nome da pasta privada `Freefall` para um nome livre e dá à cópia o nome `Freefall`. Volta a abrir o OmniCommander e confirma o funcionamento em modo **Simular**.
+
+Com a 0.3.1, operações sensíveis e envios repetidos podem pedir confirmação ou interromper uma sequência. Se isso acontecer, verifica o resultado antes de repetires o pedido. Consulta a [validação dos módulos](validation.md#revisão-dos-módulos).
 
 ## Desktop Commander MCP
 

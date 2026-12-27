@@ -64,16 +64,21 @@ static class VoiceProbe {
         var colors = Regex.Matches(text.ToLowerInvariant(), @"\b(azul|vermelho|verde)\b");
         return colors.Count == 1 ? colors[0].Value : "none";
     }
-    static void ComparePreviousOutput(byte[] wav, string folder) {
-        const string previous = "-m ggml-base.bin -t 4 -l pt -nt -np -otxt -of - -f -";
+    static void CompareOutput(byte[] wav, string folder, bool previous) {
+        string flags = previous ? "-otxt -of -" : "-of transcript";
         using (var p = (Process)Engine("Start", Path.Combine(folder, @"whisper\Release\whisper-cli.exe"),
-                                      previous, folder, null, null)) {
+                                      "-m ggml-base.bin -t 4 -l pt -nt -np " + flags + " -f -", folder, null, null)) {
             var output = p.StandardOutput.ReadToEndAsync();
-            p.BeginErrorReadLine();
+            var diagnostics = p.StandardError.ReadToEndAsync();
+            var prefix = p.StandardInput.Encoding.GetPreamble().Length;
             p.StandardInput.BaseStream.Write(wav, 0, wav.Length);
             p.StandardInput.Close();
-            if (!p.WaitForExit(60000)) { p.Kill(); throw new TimeoutException("Previous CLI"); }
-            Console.WriteLine("Previous CLI exit {0}, nonempty stdout {1}", p.ExitCode, output.Result.Trim().Length > 0);
+            if (!p.WaitForExit(60000)) { p.Kill(); throw new TimeoutException("CLI comparison"); }
+            string info = diagnostics.Result;
+            var received = Regex.Match(info, @"read (\d+) bytes from stdin");
+            Console.WriteLine("{0} CLI exit {1}, text {2}, sent {3}, read {4}, prefix {5}, decode error {6}",
+                previous ? "Previous" : "Current", p.ExitCode, output.Result.Trim().Length > 0, wav.Length,
+                received.Success ? received.Groups[1].Value : "unknown", prefix, info.Contains("failed to read audio"));
         }
     }
     public static void Main(string[] args) {
@@ -89,19 +94,26 @@ static class VoiceProbe {
         string[] expected = { "azul", "vermelho", "verde", "stop", "azul", "vermelho", "verde",
                               "stop", "azul", "vermelho", "verde", "stop", "none", "none" };
         Check(files.Length == expected.Length, "Unexpected sample count");
-        int clicks = 0, stops = 0, wrong = 0;
+        int clicks = 0, stops = 0, wrong = 0, errors = 0;
         for (int i = 0; i < files.Length; i++) {
             Check(Path.GetFileName(files[i]) == i.ToString("D2") + "-" + expected[i] + ".pcm", "Fixture order");
             var pcm = File.ReadAllBytes(files[i]);
             var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
             if (i == 0) {
-                ComparePreviousOutput(wav, args[1]);
+                CompareOutput(wav, args[1], true);
+                CompareOutput(wav, args[1], false);
                 Cancel(wav);
             }
             foreach (int pause in new[] { 800, 2000, 3000 }) {
                 Check(wav.SequenceEqual(Capture(pcm, pause, i == 0 ? 65 : 1)), "Pause changed recorded audio");
             }
-            var actual = Classify((string)Engine("Dictate", wav));
+            string actual;
+            try { actual = Classify((string)Engine("Dictate", wav)); }
+            catch (TargetInvocationException) {
+                errors++;
+                Console.WriteLine("pt-PT {0:D2} transcription failed", i);
+                continue;
+            }
             if (actual == "stop") Engine("Stop");
             if (actual != "none") {
                 if (actual != expected[i]) wrong++;
@@ -112,6 +124,7 @@ static class VoiceProbe {
         }
         var after = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f);
         Check(before.SequenceEqual(after), "Unexpected voice output files");
+        Check(errors == 0, "Transcription failures: " + errors);
         Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation, no output files");
         Console.WriteLine("pt-PT matched targets {0}/9, stops {1}/3, unexpected targets or stops {2}", clicks, stops, wrong);
         Check(wrong == 0, "Unexpected target or stop in synthetic voice test");

@@ -64,10 +64,15 @@ static class VoiceProbe {
         var colors = Regex.Matches(text.ToLowerInvariant(), @"\b(azul|vermelho|verde)\b");
         return colors.Count == 1 ? colors[0].Value : "none";
     }
-    static void CompareOutput(byte[] wav, string folder, bool previous) {
-        string flags = previous ? "-otxt -of -" : "-of transcript";
-        using (var p = (Process)Engine("Start", Path.Combine(folder, @"whisper\Release\whisper-cli.exe"),
-                                      "-m ggml-base.bin -t 4 -l pt -nt -np " + flags + " -f -", folder, null, null)) {
+    static void CompareOutput(byte[] wav, string folder, bool cleanInput, bool previous) {
+        string flags = (string)Engine("DictationArguments");
+        if (previous) flags = flags.Replace("-of transcript", "-otxt -of -");
+        var encoding = Console.InputEncoding;
+        using (var p = cleanInput ? (Process)Engine("StartWhisper", flags) :
+                   (Process)Engine("Start", Path.Combine(folder, @"whisper\Release\whisper-cli.exe"),
+                                   flags, folder, null, null)) {
+            Check(encoding.CodePage == Console.InputEncoding.CodePage &&
+                  encoding.GetPreamble().SequenceEqual(Console.InputEncoding.GetPreamble()), "Encoding changed");
             var output = p.StandardOutput.ReadToEndAsync();
             var diagnostics = p.StandardError.ReadToEndAsync();
             var prefix = p.StandardInput.Encoding.GetPreamble().Length;
@@ -77,8 +82,11 @@ static class VoiceProbe {
             string info = diagnostics.Result;
             var received = Regex.Match(info, @"read (\d+) bytes from stdin");
             Console.WriteLine("{0} CLI exit {1}, text {2}, sent {3}, read {4}, prefix {5}, decode error {6}",
-                previous ? "Previous" : "Current", p.ExitCode, output.Result.Trim().Length > 0, wav.Length,
-                received.Success ? received.Groups[1].Value : "unknown", prefix, info.Contains("failed to read audio"));
+                !cleanInput ? "Original input" : previous ? "Previous output" : "Current", p.ExitCode,
+                output.Result.Trim().Length > 0, wav.Length, received.Success ? received.Groups[1].Value : "unknown",
+                prefix, info.Contains("failed to read audio"));
+            if (cleanInput) Check(prefix == 0 && received.Groups[1].Value == wav.Length.ToString(), "Invalid WAV input");
+            if (cleanInput && !previous) Check(p.ExitCode == 0 && output.Result.Trim().Length > 0, "Empty transcript");
         }
     }
     public static void Main(string[] args) {
@@ -100,8 +108,9 @@ static class VoiceProbe {
             var pcm = File.ReadAllBytes(files[i]);
             var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
             if (i == 0) {
-                CompareOutput(wav, args[1], true);
-                CompareOutput(wav, args[1], false);
+                CompareOutput(wav, args[1], false, false);
+                CompareOutput(wav, args[1], true, true);
+                CompareOutput(wav, args[1], true, false);
                 Cancel(wav);
             }
             foreach (int pause in new[] { 800, 2000, 3000 }) {

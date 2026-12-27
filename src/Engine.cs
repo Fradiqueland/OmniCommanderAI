@@ -160,18 +160,42 @@ static class Motor {
   if(key!=null){si.EnvironmentVariables["FREEFALL_OWNER_TOKEN"]=key;si.EnvironmentVariables["FREEFALL_OWNER_BRAIN"]=address;}
   return Process.Start(si);
  }
- public static string Dictate(byte[] wav){
+ static readonly object whisperStart = new object();
+ static Process StartWhisper(string args){
+  string program=Path.Combine(root,@"whisper\Release\whisper-cli.exe");
+  // .NET Framework creates an auto-flushing StreamWriter before we can write
+  // the WAV. A UTF-8 BOM in front of RIFF prevents Whisper from decoding it.
+  lock(whisperStart){
+   var input=Console.InputEncoding;
+   if(input.GetPreamble().Length==0)return Start(program,args,root,null,null);
+   Encoding binary;
+   if(input.CodePage==65001)binary=new UTF8Encoding(false);
+   else if(input.CodePage==1200)binary=new UnicodeEncoding(false,false);
+   else throw new IOException("A codificação atual impede o envio de áudio ao Whisper.");
+   // Keep the same code page and restore the managed encoding immediately.
+   Console.InputEncoding=binary;
+   try{return Start(program,args,root,null,null);}
+   finally{Console.InputEncoding=input;}
+  }
+ }
+ static string DictationArguments(){
   // whisper.cpp 1.9.2 treats "-" as CON on Windows, even for a redirected
   // process. A non-dash base keeps the stdout callback enabled for stdin.
   // No output format is requested, so no transcript file is written.
-  using(var p=Start(Path.Combine(root,@"whisper\Release\whisper-cli.exe"),"-m ggml-base.bin -t 4 -l pt -nt -np -of transcript -f -",root,null,null)){
+  int threads=Math.Max(1,Math.Min(4,Environment.ProcessorCount));
+  return "-m ggml-base.bin -t "+threads+" -l pt -nt -np -of transcript -f -";
+ }
+ public static string Dictate(byte[] wav){
+  using(var p=StartWhisper(DictationArguments())){
    dictation=p;
-   var text=p.StandardOutput.ReadToEndAsync();p.BeginErrorReadLine();
-   p.StandardInput.BaseStream.Write(wav,0,wav.Length);p.StandardInput.Close();
-   if(!p.WaitForExit(60000)){p.Kill();throw new Exception("Tempo esgotado na transcrição.");}
-   var r=text.Result.Trim().Replace("\r"," ").Replace("\n"," ");
-   if(p.ExitCode!=0 || r.Length==0) throw new Exception("Não consegui transcrever. Tenta novamente.");
-   return r;
+   try{
+    var text=p.StandardOutput.ReadToEndAsync();p.BeginErrorReadLine();
+    p.StandardInput.BaseStream.Write(wav,0,wav.Length);p.StandardInput.Close();
+    if(!p.WaitForExit(60000)){p.Kill();throw new Exception("Tempo esgotado na transcrição.");}
+    var r=text.Result.Trim().Replace("\r"," ").Replace("\n"," ");
+    if(p.ExitCode!=0 || r.Length==0) throw new Exception("Não consegui transcrever. Tenta novamente.");
+    return r;
+   }finally{System.Threading.Interlocked.CompareExchange(ref dictation,null,p);}
   }
  }
  static volatile bool stopping;

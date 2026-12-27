@@ -64,6 +64,18 @@ static class VoiceProbe {
         var colors = Regex.Matches(text.ToLowerInvariant(), @"\b(azul|vermelho|verde)\b");
         return colors.Count == 1 ? colors[0].Value : "none";
     }
+    static void ComparePreviousOutput(byte[] wav, string folder) {
+        const string previous = "-m ggml-base.bin -t 4 -l pt -nt -np -otxt -of - -f -";
+        using (var p = (Process)Engine("Start", Path.Combine(folder, @"whisper\Release\whisper-cli.exe"),
+                                      previous, folder, null, null)) {
+            var output = p.StandardOutput.ReadToEndAsync();
+            p.BeginErrorReadLine();
+            p.StandardInput.BaseStream.Write(wav, 0, wav.Length);
+            p.StandardInput.Close();
+            if (!p.WaitForExit(60000)) { p.Kill(); throw new TimeoutException("Previous CLI"); }
+            Console.WriteLine("Previous CLI exit {0}, nonempty stdout {1}", p.ExitCode, output.Result.Trim().Length > 0);
+        }
+    }
     public static void Main(string[] args) {
         var app = Assembly.LoadFrom(args[0]);
         motor = app.GetType("Motor", true);
@@ -73,6 +85,7 @@ static class VoiceProbe {
         Check(String.Equals((string)motor.GetField("root", Static).GetValue(null), args[1],
                             StringComparison.OrdinalIgnoreCase), "Unexpected voice runtime path");
         var files = Directory.GetFiles(args[2], "*.pcm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        var before = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f).ToArray();
         string[] expected = { "azul", "vermelho", "verde", "stop", "azul", "vermelho", "verde",
                               "stop", "azul", "vermelho", "verde", "stop", "none", "none" };
         Check(files.Length == expected.Length, "Unexpected sample count");
@@ -81,7 +94,10 @@ static class VoiceProbe {
             Check(Path.GetFileName(files[i]) == i.ToString("D2") + "-" + expected[i] + ".pcm", "Fixture order");
             var pcm = File.ReadAllBytes(files[i]);
             var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
-            if (i == 0) Cancel(wav);
+            if (i == 0) {
+                ComparePreviousOutput(wav, args[1]);
+                Cancel(wav);
+            }
             foreach (int pause in new[] { 800, 2000, 3000 }) {
                 Check(wav.SequenceEqual(Capture(pcm, pause, i == 0 ? 65 : 1)), "Pause changed recorded audio");
             }
@@ -94,7 +110,9 @@ static class VoiceProbe {
             }
             Console.WriteLine("pt-PT {0:D2} expected {1} detected {2}", i, expected[i], actual);
         }
-        Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation");
+        var after = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f);
+        Check(before.SequenceEqual(after), "Unexpected voice output files");
+        Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation, no output files");
         Console.WriteLine("pt-PT matched targets {0}/9, stops {1}/3, unexpected targets or stops {2}", clicks, stops, wrong);
         Check(wrong == 0, "Unexpected target or stop in synthetic voice test");
         if (clicks != 9 || stops != 3)

@@ -161,7 +161,10 @@ static class Motor {
   return Process.Start(si);
  }
  public static string Dictate(byte[] wav){
-  using(var p=Start(Path.Combine(root,@"whisper\Release\whisper-cli.exe"),"-m ggml-base.bin -t 4 -l pt -nt -np -otxt -of - -f -",root,null,null)){
+  // whisper.cpp 1.9.2 treats "-" as CON on Windows, even for a redirected
+  // process. A non-dash base keeps the stdout callback enabled for stdin.
+  // No output format is requested, so no transcript file is written.
+  using(var p=Start(Path.Combine(root,@"whisper\Release\whisper-cli.exe"),"-m ggml-base.bin -t 4 -l pt -nt -np -of transcript -f -",root,null,null)){
    dictation=p;
    var text=p.StandardOutput.ReadToEndAsync();p.BeginErrorReadLine();
    p.StandardInput.BaseStream.Write(wav,0,wav.Length);p.StandardInput.Close();

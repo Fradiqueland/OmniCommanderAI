@@ -48,8 +48,14 @@ try {
     $probe = Join-Path $temp 'VoiceProbe.exe'
     & $compiler /nologo /platform:x64 /optimize+ /codepage:65001 /warnaserror "/out:$probe" (Join-Path $PSScriptRoot 'VoiceProbe.cs')
     if ($LASTEXITCODE) { throw 'Cannot compile the voice probe' }
-    & $probe (Join-Path $portable 'OmniCommanderAI.exe') $voice $temp
-    if ($LASTEXITCODE) { throw 'Windows voice checks failed' }
+    # The VAD logs several lines per 32 ms frame. Keep them off the CI console.
+    $details = Join-Path $temp 'native.log'
+    $arguments = '"{0}" "{1}" "{2}"' -f (Join-Path $portable 'OmniCommanderAI.exe'),$voice,$temp
+    $process = Start-Process -FilePath $probe -ArgumentList $arguments -PassThru -Wait -NoNewWindow -RedirectStandardError $details
+    if ($process.ExitCode) {
+        Get-Content -LiteralPath $details -Tail 20 | Where-Object { $_ -notmatch '^whisper_vad_' }
+        throw 'Windows voice checks failed'
+    }
 } finally {
     [Net.ServicePointManager]::SecurityProtocol = $previousTls
     Remove-Item -LiteralPath $temp -Recurse -Force

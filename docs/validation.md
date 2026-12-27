@@ -38,7 +38,43 @@ O ramo atualiza o motor privado da versão 0.1.0 com módulos opcionais. A [vers
 
 **Limitação da voz.** Duas das três frases de paragem do conjunto principal de 17 ativaram a paragem. O Whisper transcreveu «Terminar conversa» como «Primeira conversa». Numa outra série de 12 amostras, o adaptador de ensaio só enviou um clique quando identificou o pedido e uma única cor conhecida. No Brave em Linux, 4 de 9 pedidos chegaram ao alvo certo. Os restantes 5 não geraram cliques. Foi reconhecida 1 de 3 paragens. A transcrição integral também falhou em algumas cores e paragens. O áudio delimitado foi idêntico nas quatro pausas selecionáveis para as 34 amostras.
 
-Conserva a paragem manual disponível. A voz, o modelo visual e a conta Codex de ensaio ainda precisam de uma prova conjunta no Windows. O ensaio de cliques com alvos fornecidos testa apenas o encaminhamento e a prevenção de repetições.
+#### Voz e Brave no Windows
+
+No [teste de diagnóstico em Windows](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52035041764), as 14 transcrições falharam. A [comparação com o mesmo áudio](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52035498720) separou duas causas. O Whisper devolvia o código de saída 0 mesmo quando o OmniCommander não recebia texto.
+
+1. O [.NET Framework](https://github.com/microsoft/referencesource/blob/ec9fa9ae770d522a5b5f0607898044b7478574a3/System/services/monitoring/system/diagnosticts/Process.cs#L2154-L2155) prepara a entrada do processo para receber texto. Na consola UTF-8 do ensaio, o [preâmbulo de três bytes](https://github.com/microsoft/referencesource/blob/ec9fa9ae770d522a5b5f0607898044b7478574a3/mscorlib/system/io/streamwriter.cs#L292-L336) apareceu antes do cabeçalho WAV. A correção evita o preâmbulo apenas na criação do processo e repõe a codificação anterior. O Whisper passou a ler os 43 052 bytes enviados.
+2. Mesmo com áudio válido, [whisper.cpp 1.9.2](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L1124-L1159) escreve a saída de `-otxt -of -` em `CON` no Windows. A aplicação mantém ativa a [saída normal dos segmentos](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L1279-L1287) sem pedir um ficheiro. Após a correção, o processo devolveu texto nas 14 amostras e a pasta de voz manteve os mesmos ficheiros.
+
+A [execução conjunta em Windows](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52035846594) incluiu uma sequência com alvos conhecidos e 14 frases sintéticas. Os resultados da voz medem este conjunto de ensaio e podem variar com a pessoa e o microfone.
+
+| Ensaio | Resultado |
+| --- | --- |
+| Coordenadas conhecidas no Brave | 3 de 3 cliques na ordem certa. A repetição concorrente, a perda de uma confirmação e o pedido interrompido não geraram cliques adicionais. |
+| Pedidos de clique por voz | 3 de 9 alvos identificados. A página recebeu dois cliques no azul e um no verde. Nenhum dos três pedidos para o vermelho foi identificado. |
+| Paragem por voz | 2 de 3 frases reconhecidas. «Terminar conversa» e «Termina a conversa» ativaram a paragem. «Por favor, terminar conversa» falhou. |
+| Frases de controlo | Nem a negação de um clique nem a referência à frase de paragem num pedido de escrita ativaram um clique ou uma paragem. |
+| Interrupção e retoma | A interrupção manual durante a transcrição, 65 segundos de silêncio e as quatro pausas passaram. O teste inicia explicitamente o pedido seguinte. |
+
+**Mantém a paragem manual acessível.** Falta testar a conversa contínua completa com uma conta Codex de ensaio e um microfone no Windows.
+
+O adaptador usa o pedido de clique e uma única cor conhecida para obter as coordenadas. Envia as coordenadas pelo controlo de cliques do OmniCommander e pelo `WireSink` do Freefall. O Brave recebe eventos do protocolo DevTools no perfil de ensaio. Esta medição não avalia a seleção de alvos pela IA, a ativação da janela, o microfone ou o resultado de uma frase ambígua num fornecedor real.
+
+#### Desempenho e testes complementares
+
+**Tempo de resposta.** Com três processadores lógicos disponíveis no ensaio em Linux, forçar quatro tarefas em paralelo fez uma frase de cerca de 20 segundos exceder o limite de transcrição de 60 segundos. Com três tarefas, a chamada direta demorou 5,5 e 4,8 segundos. A mesma frase, depois de passar pelo detetor de fala, demorou 7,0 segundos a transcrever no executável Windows com Mono. Três frases curtas produziram o mesmo texto nas duas configurações. O código usa até quatro processadores disponíveis, em linha com o [limite de referência](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L36) do Whisper. Estes tempos dependem da máquina.
+
+**Comparação de modelos.** Em Linux, o executável Windows em Mono recebeu as mesmas 48 amostras sintéticas com o [Whisper Base](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin) e o [Small quantizado Q5_1](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin). Os valores SHA-256 coincidiram com os metadados oficiais. Duas séries incluíram 18 pedidos de clique e seis frases de paragem.
+
+| Modelo | Alvos identificados | Paragens reconhecidas | Mediana de transcrição das 48 frases |
+| --- | --- | --- | --- |
+| Base | 9 de 18 | 4 de 6 | 2,1 s |
+| Small Q5_1 | 12 de 18 | 4 de 6 | 7,8 s |
+
+Mantivemos o Base. Neste ensaio, o Small reconheceu mais três alvos, demorou mais tempo e falhou o mesmo número de paragens.
+
+**HTTP local.** O executável Windows passou três repetições em Mono sem carga adicional e três durante duas transcrições sintéticas em paralelo. O limite de 30 s por pedido manteve-se. O conjunto de testes demorou 2,5 a 2,6 s isolado e 3,6 a 5,2 s em simultâneo. O atraso da revisão anterior não se repetiu.
+
+**Testes do Freefall em Linux.** De 7 924 casos distintos do [código 0.3.2](https://github.com/walidboulanouar/freefall/tree/v0.3.2/tests), 7 884 passaram e 40 foram ignorados por requisitos da plataforma, da língua do sistema ou da árvore de desenvolvimento. A primeira execução teve 3 falhas e 41 omissões. A repetição usou o histórico Git, o utilitário de sistema em falta e a referência 0.3.1 para a comparação entre versões. O limite de 10 ms de um teste de desempenho foi excedido em duas execuções. O mesmo teste passou nas duas versões em execuções separadas. Não alterámos os testes nem os limites. A [validação oficial](https://github.com/walidboulanouar/freefall/actions/runs/51944164685) também passou.
 
 #### Como repetir num ambiente descartável
 
@@ -46,9 +82,11 @@ Em Windows x64, corre `.\Build.ps1 -Test` na raiz do repositório. No GitHub Act
 
 - `.\tests\Freefall.Image.Tests.ps1` ou `freefall_images` extrai as três imagens validadas com `msiexec /a`. Testa as atualizações da 0.3.0 e 0.3.1 para a 0.3.2, a preservação das cópias e preferências e a integração com o Python de cada imagem.
 - `.\tests\Install.Modules.Tests.ps1` ou `full_modules` usa o ZIP recém-criado, prepara os três módulos sem atalhos e exercita o pacote npm 0.3.7 seguido da atualização explícita para a 0.3.9. A resolução das dependências transitivas depende do registo npm no dia do ensaio.
-- `voice_pt` usa apenas uma máquina descartável do GitHub. O [ensaio de voz](../tests/Voice.Windows.Tests.ps1) usa o executável do ZIP e as bibliotecas Windows do módulo de voz. Injeta áudio sintético diretamente no detetor, sem abrir o microfone. Exercita uma interrupção durante a transcrição, a retoma e as quatro pausas. Mede nove pedidos com cores, três paragens e duas frases que não devem acionar nada. Emite um aviso se faltar um alvo ou uma paragem e falha se detetar um alvo errado ou uma paragem indevida. Não envia comandos a janelas nem a fornecedores de IA. Verifica os resultados mesmo quando o processo termina com êxito.
+- `voice_pt` usa apenas uma máquina descartável do GitHub. O [ensaio de voz](../tests/Voice.Windows.Tests.ps1) usa o executável do ZIP e as bibliotecas Windows do módulo de voz. Injeta áudio sintético diretamente no detetor, sem abrir o microfone. Exercita uma interrupção durante a transcrição, a retoma e as quatro pausas. Mede nove pedidos com cores, três paragens e duas frases que não devem acionar nada. Emite um aviso se faltar um alvo ou uma paragem e falha se detetar um alvo errado ou uma paragem indevida. Verifica os resultados mesmo quando o processo termina com êxito.
 
-O gerador de ensaio [Piper 1.9.2](https://pypi.org/project/piper-tts/1.9.2/) usa GPL-3.0-or-later e corre num processo separado. A [ficha da voz Tugão](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/pt/pt_PT/tug%C3%A3o/medium/MODEL_CARD) indica CC0 para os dados. As bibliotecas têm [versões e hashes fixos](../tests/voice-windows.txt). O script verifica o modelo e a configuração por SHA-256. O ZIP não contém o gerador, a voz de síntese nem as amostras. As frases geradas no Windows são uma série independente da sequência usada no Brave em Linux.
+O [ensaio do Brave](../tests/brave_windows.py) usa o [ZIP oficial x64 da versão 1.101.68](https://github.com/brave/brave-browser/releases/tag/v1.101.68), conferido com o [SHA-256 publicado](https://github.com/brave/brave-browser/releases/download/v1.101.68/brave-v1.101.68-win32-x64.zip.sha256). Extraímos o navegador e a imagem do Freefall numa pasta temporária. O teste abre um perfil novo sem interface e cria uma página local sem rede. Só passa ao navegador as posições de ensaio e as cores reconhecidas. O teste não utiliza um cliente de IA, janelas pessoais ou o ambiente de trabalho interativo.
+
+O gerador de voz para os testes [Piper 1.9.2](https://pypi.org/project/piper-tts/1.9.2/) usa GPL-3.0-or-later e corre num processo separado. A [ficha da voz Tugão](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/pt/pt_PT/tug%C3%A3o/medium/MODEL_CARD) indica CC0 para os dados. As bibliotecas têm [versões e hashes fixos](../tests/voice-windows.txt). O script verifica o modelo e a configuração por SHA-256. O ZIP do OmniCommander exclui o gerador, a voz de síntese, as amostras e o navegador. As frases geradas no Windows são uma série independente da sequência usada no Brave em Linux.
 
 ### Histórico do Freefall 0.3.1 · 24 de dezembro de 2026
 
@@ -81,7 +119,7 @@ A [bateria Python oficial da 0.3.1](https://github.com/walidboulanouar/freefall/
 
 O [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) coincide com a versão estável do [npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). A [comparação desde a 0.3.7](https://github.com/wonderwhy-er/DesktopCommanderMCP/compare/v0.3.7...v0.3.9) mostra uma correção no encaminhamento remoto. O dispositivo respeita o canal que o servidor escolheu para cada pedido, MQTT ou Broadcast, mesmo após uma reversão. Se faltar a indicação ou o valor for nulo, usa Broadcast. A instalação local mantém o requisito de Node.js 22.12 ou posterior. O OmniCommander não ativa o [canal MQTT](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/docs/mqtt-doorbell.md) nem associa uma conta remota.
 
-Ambos os projetos mantêm a licença MIT para o código consultado. Ver [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.3.2/LICENSE), [Desktop Commander](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) e [atribuições](../NOTICE.md). O serviço remoto alojado tem condições próprias. Na amostra Linux, as 626 dependências instaladas com os dois pacotes coincidiram em versão, integridade e campo de licença. Seis apresentaram avisos de obsolescência. O [registo do npm para `buffers@0.1.1`](https://registry.npmjs.org/buffers/0.1.1) omite a licença. Este ponto já existia na 0.3.7 e deve ser esclarecido antes de redistribuir essa dependência. O ZIP do OmniCommander não inclui os pacotes npm.
+Ambos os projetos mantêm a licença MIT para o código consultado. Ver [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.3.2/LICENSE), [Desktop Commander](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) e [atribuições](../NOTICE.md). O serviço remoto alojado tem condições próprias. Na amostra Linux, as 626 dependências instaladas com os dois pacotes coincidiram em versão, integridade e campo de licença. Seis apresentaram avisos de obsolescência. O [registo do npm para `buffers@0.1.1`](https://registry.npmjs.org/buffers/0.1.1) omite a licença. Também não encontrámos uma indicação de licença nos seis ficheiros do [arquivo publicado no npm](https://registry.npmjs.org/buffers/-/buffers-0.1.1.tgz), que verificámos por SHA-512. Este ponto já existia na 0.3.7 e deve ser esclarecido antes de redistribuir essa dependência. O ZIP do OmniCommander não inclui os pacotes npm.
 
 #### Ensaios com o Freefall 0.3.0 e as duas versões do Desktop Commander
 

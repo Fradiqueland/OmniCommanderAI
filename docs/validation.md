@@ -1,6 +1,6 @@
 # Validação da versão 0.1.0
 
-A versão é uma pré-visualização. A primeira tabela regista os ensaios originais da 0.1.0. A [revisão dos módulos](#revisão-dos-módulos) indica os resultados com o Freefall 0.3.1 e o Desktop Commander MCP 0.3.9.
+A versão é uma pré-visualização. A primeira tabela regista os ensaios originais da 0.1.0. A [revisão dos módulos](#revisão-dos-módulos) indica os resultados com o Freefall 0.3.2 e o Desktop Commander MCP 0.3.9.
 
 | Área | Verificação concluída | Limite |
 | --- | --- | --- |
@@ -15,7 +15,36 @@ A versão é uma pré-visualização. A primeira tabela regista os ensaios origi
 
 ## Revisão dos módulos
 
-### Freefall 0.3.1 · 24 de dezembro de 2026
+### Freefall 0.3.2 · 27 de dezembro de 2026
+
+O ramo atualiza o motor privado da versão 0.1.0 com módulos opcionais. A [versão 0.3.2](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2) corrige uma confirmação em falta e reforça o controlo das ações do sistema, autorizações, pagamentos e credenciais. A [comparação com a 0.3.1](https://github.com/walidboulanouar/freefall/compare/v0.3.1...v0.3.2) mantém as dependências Python, o fornecedor ChatGPT e o protocolo usado pelo adaptador. A nova verificação do foco descrita nas notas para Mac não se aplica ao Windows.
+
+**Compatibilidade.** O cliente Windows continua em pré-visualização, sem assinatura digital. Uma sequência pode parar mais cedo. A opção [`--yes`](https://github.com/walidboulanouar/freefall/blob/v0.3.2/clients/core/src/runner.rs) aceita os destinatários anunciados antes da primeira imagem. O [cliente sem interface](https://github.com/walidboulanouar/freefall/blob/v0.3.2/clients/core/src/session.rs) recusa as confirmações de ações. Um aviso de um site pode ter um tratamento diferente de um [pedido de permissões do sistema](https://github.com/walidboulanouar/freefall/blob/v0.3.2/src/freefall/safety/permission_prompts.py).
+
+**Origem.** O [MSI x64](https://github.com/walidboulanouar/freefall/releases/download/v0.3.2/Freefall-windows-x64.msi) tem 31 089 347 bytes. O SHA-256 `146223ce08cc334e49f388a767fa00d15088e561caff42fd3ade8ce24e6e2e19` coincide com os metadados do GitHub e a [lista oficial](https://github.com/walidboulanouar/freefall/releases/download/v0.3.2/SHA256SUMS). A imagem contém 2 552 ficheiros. Os 110 ficheiros Python de `freefall` correspondem ao [código publicado](https://github.com/walidboulanouar/freefall/tree/23c2f77a6c980ef8a0a006e224c8325723bce5bb/src/freefall) depois de normalizar as quebras de linha. O PowerShell verifica os bytes originais de **todos** os ficheiros. O resumo da árvore segue o formato descrito para o Desktop Commander, aplicado aqui à pasta inteira.
+
+#### Ensaios desta revisão
+
+| Ensaio | Resultado e alcance |
+| --- | --- |
+| Regras de segurança | 52 decisões com elementos fictícios da interface Windows e o avaliador local. Foram recusados 14 pedidos, 20 exigiram confirmação e 18 foram permitidos. Os testes abrangem botões por posição e identificador, campos protegidos e pesquisas. Não enviam entradas ao ambiente de trabalho. |
+| MCP | As imagens 0.3.0, 0.3.1 e 0.3.2 com o Desktop Commander 0.3.9 mantiveram os nomes e esquemas das 36 ferramentas. O executável em Mono leu, escreveu, editou e moveu ficheiros de ensaio. Recusou ler e escrever fora da pasta. |
+| Paragem e retoma | Uma sessão sintética parou por MCP. O novo pedido sem imagem atualizada foi recusado. Com uma nova imagem fictícia, o pedido seguinte terminou e o anterior manteve-se parado. |
+| Codex | O transporte simulado recebeu pedidos de voz e planeamento sem modelo nem esforço definidos, bem como os valores esperados no teste com escolhas explícitas. A seleção final numa conta real ficou por validar. |
+| Brave | Na versão 1.101.68 para Linux, uma página local recebeu um clique no azul, outro no vermelho e outro no verde com cada motor. A repetição concorrente, uma confirmação perdida e a interrupção do quarto pedido não geraram cliques adicionais. O adaptador forneceu os alvos. |
+| Instalação e reposição | O PowerShell em Linux verificou as três imagens extraídas pelo `msiextract`. Com a extração do instalador substituída por uma cópia da imagem, passaram a preparação de raiz, as duas migrações, a repetição sem nova cópia, a reposição manual e automática e a preservação das preferências. Foram recusados um MSI incorreto, uma alteração local e uma ligação simbólica. |
+| Voz em português de Portugal | O detetor delimitou 22 amostras sintéticas com as quatro pausas e após 65 s de silêncio no primeiro ensaio. A paragem manual durante a transcrição e a retoma passaram. O ensaio usou Mono e as bibliotecas Linux de whisper.cpp 1.9.2 com os modelos da instalação. |
+
+**Limitação da voz.** Duas das três frases de paragem do conjunto principal de 17 ativaram a paragem. O Whisper transcreveu «Terminar conversa» como «Primeira conversa». Houve também erros de transcrição das cores. Conserva a paragem manual disponível. Falta testar o percurso completo com microfone, modelo visual e conta Codex de ensaio em Windows.
+
+#### Como repetir num ambiente descartável
+
+Em Windows x64, corre `.\Build.ps1 -Test` na raiz do repositório. Os dois ensaios seguintes usam a rede e pastas temporárias. No GitHub Actions, escolhe **Windows x64** no ramo a testar. As duas opções estão desligadas por predefinição.
+
+- `.\tests\Freefall.Image.Tests.ps1` ou `freefall_images` extrai as três imagens validadas com `msiexec /a`. Testa as atualizações da 0.3.0 e 0.3.1 para a 0.3.2, a preservação das cópias e preferências e a integração com o Python de cada imagem.
+- `.\tests\Install.Modules.Tests.ps1` ou `full_modules` usa o ZIP recém-criado, prepara os três módulos sem atalhos e exercita o pacote npm 0.3.7 seguido da atualização explícita para a 0.3.9. A resolução das dependências transitivas depende do registo npm no dia do ensaio.
+
+### Histórico do Freefall 0.3.1 · 24 de dezembro de 2026
 
 O [lançamento oficial](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.1) substitui a [0.3.0](https://github.com/walidboulanouar/freefall/compare/v0.3.0...v0.3.1). O cliente Windows x64 continua em pré-visualização, sem assinatura digital. O SHA-256 do MSI, `b77bcde14680b6ed3bdc911cbbb604e88d149e8f4d581507bfbb9a40cf45cddc`, coincidiu com o valor indicado pelo GitHub e com a [lista oficial](https://github.com/walidboulanouar/freefall/releases/download/v0.3.1/SHA256SUMS). Os 108 ficheiros Python de `freefall` do MSI coincidiram com os do [código publicado](https://github.com/walidboulanouar/freefall/tree/88520b21c6afdb85ad616d3486ca6cf988a40eeb/src/freefall) após normalizar as quebras de linha. Os 35 restantes pacotes Python mantiveram versões e licenças declaradas.
 
@@ -40,19 +69,13 @@ O executável Windows em Mono usou as bibliotecas Linux de whisper.cpp 1.9.2 e o
 
 **A paragem por voz continua a exigir atenção.** Das três frases de paragem identificadas no conjunto principal de 17, duas ativaram a paragem. «Terminar conversa» foi transcrita como «Primeira conversa». Também houve erros em pedidos de clique. A interrupção manual de uma transcrição em curso e o reinício explícito da escuta passaram. Mantém a paragem manual disponível. Estes resultados e os do ensaio anterior usam conjuntos diferentes e não demonstram uma melhoria de reconhecimento.
 
-#### Repetir os testes
-
-Na raiz do repositório, numa máquina Windows x64 de ensaio, executa `.\tests\Freefall.Image.Tests.ps1`. Em alternativa, no GitHub Actions, escolhe **Windows x64**, o ramo a testar e a opção de validar os dois MSI. Essa opção está desligada por predefinição.
-
-O teste transfere as duas imagens, verifica os resumos antes de usar `msiexec /a`, usa uma pasta temporária e verifica a integração com o Python de cada imagem. Os pedidos ao Codex e os cliques usam dados sintéticos. Não abre aplicações nem inicia uma sessão de voz. O cálculo dos resumos das pastas usa o formato descrito abaixo para o Desktop Commander, aqui aplicado a todos os ficheiros da pasta `Freefall`.
-
 A [bateria Python oficial da 0.3.1](https://github.com/walidboulanouar/freefall/tree/v0.3.1/tests) foi executada separadamente com Python 3.12 em Linux, sem acesso à rede externa. Dos 7 428 casos recolhidos, 7 388 passaram e 40 foram ignorados pelo projeto. A contagem inclui dez testes recuperados com PowerShell e ShellCheck. As omissões dependem do sistema operativo, do idioma do terminal ou de ficheiros ausentes da publicação.
 
 ### Desktop Commander MCP 0.3.9 · 23 de dezembro de 2026
 
 O [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) coincide com a versão estável do [npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). A [comparação desde a 0.3.7](https://github.com/wonderwhy-er/DesktopCommanderMCP/compare/v0.3.7...v0.3.9) mostra uma correção no encaminhamento remoto. O dispositivo respeita o canal que o servidor escolheu para cada pedido, MQTT ou Broadcast, mesmo após uma reversão. Se faltar a indicação ou o valor for nulo, usa Broadcast. A instalação local mantém o requisito de Node.js 22.12 ou posterior. O OmniCommander não ativa o [canal MQTT](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/docs/mqtt-doorbell.md) nem associa uma conta remota.
 
-Ambos os projetos mantêm a licença MIT para o código consultado. Ver [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.3.1/LICENSE), [Desktop Commander](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) e [atribuições](../NOTICE.md). O serviço remoto alojado tem condições próprias. Na amostra Linux, as 626 dependências instaladas com os dois pacotes coincidiram em versão, integridade e campo de licença. Seis apresentaram avisos de obsolescência. O [registo do npm para `buffers@0.1.1`](https://registry.npmjs.org/buffers/0.1.1) omite a licença. Este ponto já existia na 0.3.7 e deve ser esclarecido antes de redistribuir essa dependência. O ZIP do OmniCommander não inclui os pacotes npm.
+Ambos os projetos mantêm a licença MIT para o código consultado. Ver [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.3.2/LICENSE), [Desktop Commander](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) e [atribuições](../NOTICE.md). O serviço remoto alojado tem condições próprias. Na amostra Linux, as 626 dependências instaladas com os dois pacotes coincidiram em versão, integridade e campo de licença. Seis apresentaram avisos de obsolescência. O [registo do npm para `buffers@0.1.1`](https://registry.npmjs.org/buffers/0.1.1) omite a licença. Este ponto já existia na 0.3.7 e deve ser esclarecido antes de redistribuir essa dependência. O ZIP do OmniCommander não inclui os pacotes npm.
 
 #### Ensaios com o Freefall 0.3.0 e as duas versões do Desktop Commander
 

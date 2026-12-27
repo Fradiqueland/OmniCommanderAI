@@ -38,21 +38,21 @@ Os três downloads têm SHA-256 fixado no script. O ditado é processado localme
 
 O instalador procura primeiro o motor privado em `%LOCALAPPDATA%\OmniCommanderAI\runtime-freefall\Freefall`. Se existir apenas a instalação em `%ProgramFiles%\Freefall`, reutiliza-a quando encontra o cliente, o Python e a interface de comandos. A gestão e a verificação dessa instalação externa ficam a cargo do Freefall.
 
-Numa instalação nova, o script transfere o [MSI oficial do Freefall 0.3.1 para Windows x64](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.1). Confere o SHA-256, usa o Windows Installer para extrair uma imagem privada (`/a`) e verifica os 2 548 ficheiros antes de os colocar na pasta definitiva. O script mantém o PATH e os atalhos do Windows. Uma política empresarial pode bloquear a extração. O cliente Windows continua em pré-visualização e o MSI ainda não tem assinatura digital.
+Numa instalação nova, o script transfere o [MSI oficial do Freefall 0.3.2 para Windows x64](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2). Confere o SHA-256, usa o Windows Installer para extrair uma imagem privada (`/a`) e verifica os 2 552 ficheiros antes de os colocar na pasta definitiva. O script mantém o PATH e os atalhos do Windows. Uma política empresarial pode bloquear a extração. O cliente Windows continua em pré-visualização e o MSI ainda não tem assinatura digital.
 
 ### Atualizar o motor privado
 
-**Se já tiveres o Freefall 0.3.0**, as opções `-Freefall` e `-All` mantêm essa versão. Para atualizar só o motor privado, fecha o OmniCommander e os clientes MCP. Reserva espaço para a nova cópia, o MSI e a extração temporária. Executa o comando seguinte na pasta do OmniCommander.
+**Se já tiveres o Freefall 0.3.0 ou 0.3.1**, as opções `-Freefall` e `-All` mantêm essa versão. Para atualizar só o motor privado, fecha o OmniCommander e os clientes MCP. Reserva espaço para a nova cópia, o MSI e a extração temporária. Executa o comando seguinte na pasta do OmniCommander.
 
 ```powershell
 .\scripts\Modules.ps1 -UpdateFreefall
 ```
 
-O script volta a verificar a pasta antiga depois de preparar a nova. Recusa versões desconhecidas, ficheiros em falta, modificados ou adicionais e ligações simbólicas na árvore verificada. Se já tiveres a 0.3.1, termina sem nova transferência. As preferências ficam fora da pasta substituída.
+O script volta a verificar a pasta antiga depois de preparar a nova. Recusa versões desconhecidas, ficheiros em falta, modificados ou adicionais e ligações simbólicas na árvore verificada. Se já tiveres a 0.3.2, termina sem nova transferência. As preferências ficam fora da pasta substituída.
 
-O instalador guarda a cópia anterior em `runtime-freefall\Freefall-backup-0.3.0-…` e tenta repô-la se a troca falhar. Para voltares à 0.3.0 mais tarde, fecha a aplicação e os clientes, muda o nome da pasta privada `Freefall` para um nome livre e dá à cópia o nome `Freefall`. Volta a abrir o OmniCommander e confirma o funcionamento em modo **Simular**.
+O instalador guarda a cópia anterior em `runtime-freefall\Freefall-backup-<versão>-…` e tenta repô-la se a troca falhar. Para recuperares a versão anterior, fecha a aplicação e os clientes, muda o nome da pasta privada `Freefall` para um nome livre e dá à cópia o nome `Freefall`. Volta a abrir o OmniCommander e confirma o funcionamento em modo **Simular**.
 
-Com a 0.3.1, operações sensíveis e envios repetidos podem pedir confirmação ou interromper uma sequência. Se isso acontecer, verifica o resultado antes de repetires o pedido. Consulta a [validação dos módulos](validation.md#revisão-dos-módulos).
+A versão 0.3.2 reforça as proteções em ações como reiniciar ou desligar o computador, conceder permissões do Windows, fazer pagamentos e introduzir credenciais. O cliente de voz recusa uma ação que exige confirmação. Algumas etapas anteriores podem já ter terminado. Verifica o resultado antes de voltares a pedir a tarefa. Os avisos de um site podem ter um tratamento diferente dos pedidos do Windows. Consulta a [validação dos módulos](validation.md#revisão-dos-módulos).
 
 ## Desktop Commander MCP
 

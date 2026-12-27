@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       freefall_images:
-        description: 'Validar as duas imagens MSI oficiais do Freefall em pastas temporárias'
+        description: 'Validar as três imagens MSI e as duas atualizações do Freefall'
+        type: boolean
+        default: false
+      full_modules:
+        description: 'Preparar os três módulos de raiz e atualizar o pacote npm numa pasta temporária'
         type: boolean
         default: false
   push:
@@ -13,7 +17,7 @@ permissions:
 jobs:
   portable:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +32,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.freefall_images
         shell: powershell
         run: .\tests\Freefall.Image.Tests.ps1
+      - name: Testar o pacote completo em pastas temporárias
+        if: github.event_name == 'workflow_dispatch' && inputs.full_modules
+        shell: powershell
+        run: .\tests\Install.Modules.Tests.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: OmniCommanderAI-Windows-x64

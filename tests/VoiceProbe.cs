@@ -1,0 +1,103 @@
+// Load the packaged app in a disposable process. Do not open the microphone,
+// create a Form, start a provider or deliver any input to the desktop.
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+static class VoiceProbe {
+    const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    static Type audio, motor, voice;
+    static MethodInfo append;
+
+    static void Check(bool ok, string message) {
+        if (!ok) throw new InvalidOperationException(message);
+    }
+    static object Engine(string name, params object[] args) {
+        return motor.GetMethod(name, Static).Invoke(null, args);
+    }
+    static bool Flag(object stream, string name) {
+        return (bool)audio.GetProperty(name).GetValue(stream, null);
+    }
+    static void Feed(object stream, byte[] data) {
+        var pin = GCHandle.Alloc(data, GCHandleType.Pinned);
+        try {
+            for (int i = 0; i < data.Length && !Flag(stream, "Ended"); i += 1024) {
+                var pos = IntPtr.Add(pin.AddrOfPinnedObject(), i);
+                append.Invoke(stream, new object[] { pos, Math.Min(1024, data.Length - i) });
+            }
+        } finally { pin.Free(); }
+    }
+    static byte[] Capture(byte[] pcm, int pause, int silence) {
+        using (var stream = (IDisposable)Activator.CreateInstance(audio, new object[] { pause })) {
+            Feed(stream, new byte[32000 * silence]);
+            Check(!Flag(stream, "Speaking") && !Flag(stream, "Ended"), "Idle silence activated speech");
+            Feed(stream, pcm);
+            Feed(stream, new byte[32000 * 4]);
+            Check(Flag(stream, "Speaking") && Flag(stream, "Ended"), "Speech or pause not detected");
+            return (byte[])audio.GetMethod("Finish").Invoke(stream, null);
+        }
+    }
+    static void Cancel(byte[] wav) {
+        var field = motor.GetField("dictation", Static);
+        var task = Task.Run(() => {
+            try { Engine("Dictate", wav); return false; }
+            catch (TargetInvocationException) { return true; }
+        });
+        var timer = Stopwatch.StartNew();
+        while (field.GetValue(null) == null && timer.ElapsedMilliseconds < 8000) Thread.Sleep(5);
+        var active = field.GetValue(null) as Process;
+        Check(active != null && !active.HasExited, "Expected an active synthetic transcription");
+        Engine("Stop");
+        Check(task.Wait(10000) && task.Result, "Transcription was not cancelled");
+        Console.WriteLine("PASS manual cancellation of active transcription");
+    }
+    static string Classify(string text) {
+        if ((bool)voice.GetMethod("StopPhrase", Static).Invoke(null, new object[] { text })) return "stop";
+        if (!(bool)Engine("ClickRequest", text)) return "none";
+        // Only a diagnostic for the known targets. This never chooses an action in the app.
+        var colors = Regex.Matches(text.ToLowerInvariant(), @"\b(azul|vermelho|verde)\b");
+        return colors.Count == 1 ? colors[0].Value : "none";
+    }
+    public static void Main(string[] args) {
+        var app = Assembly.LoadFrom(args[0]);
+        motor = app.GetType("Motor", true);
+        voice = app.GetType("Voz", true);
+        audio = app.GetType("Audio", true);
+        append = audio.GetMethod("Append", BindingFlags.Instance | BindingFlags.NonPublic);
+        Check(String.Equals((string)motor.GetField("root", Static).GetValue(null), args[1],
+                            StringComparison.OrdinalIgnoreCase), "Unexpected voice runtime path");
+        var files = Directory.GetFiles(args[2], "*.pcm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        string[] expected = { "azul", "vermelho", "verde", "stop", "azul", "vermelho", "verde",
+                              "stop", "azul", "vermelho", "verde", "stop", "none", "none" };
+        Check(files.Length == expected.Length, "Unexpected sample count");
+        int clicks = 0, stops = 0, wrong = 0;
+        for (int i = 0; i < files.Length; i++) {
+            Check(Path.GetFileName(files[i]) == i.ToString("D2") + "-" + expected[i] + ".pcm", "Fixture order");
+            var pcm = File.ReadAllBytes(files[i]);
+            var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
+            if (i == 0) Cancel(wav);
+            foreach (int pause in new[] { 800, 2000, 3000 }) {
+                Check(wav.SequenceEqual(Capture(pcm, pause, i == 0 ? 65 : 1)), "Pause changed recorded audio");
+            }
+            var actual = Classify((string)Engine("Dictate", wav));
+            if (actual == "stop") Engine("Stop");
+            if (actual != "none") {
+                if (actual != expected[i]) wrong++;
+                else if (actual == "stop") stops++;
+                else clicks++;
+            }
+            Console.WriteLine("pt-PT {0:D2} expected {1} detected {2}", i, expected[i], actual);
+        }
+        Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation");
+        Console.WriteLine("pt-PT matched targets {0}/9, stops {1}/3, unexpected targets or stops {2}", clicks, stops, wrong);
+        Check(wrong == 0, "Unexpected target or stop in synthetic voice test");
+        if (clicks != 9 || stops != 3)
+            Console.WriteLine("::warning::Incomplete PT-PT recognition. Review missed commands before integration.");
+    }
+}

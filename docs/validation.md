@@ -27,6 +27,7 @@ O ramo atualiza o motor privado da versão 0.1.0 com módulos opcionais. A [vers
 
 | Ensaio | Resultado e alcance |
 | --- | --- |
+| [Windows Server 2022 x64](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52031836180) | O executável passou o autoteste, MCP, HTTP e dez cenários de atualização com componentes simulados. O ensaio de raiz usou o ZIP real, sem atalhos. Passaram a preparação dos três módulos, as migrações do Freefall 0.3.0 e 0.3.1 para 0.3.2 e do Desktop Commander 0.3.7 para 0.3.9, a repetição, as cópias e a preservação das definições. |
 | Regras de segurança | 52 decisões com elementos fictícios da interface Windows e o avaliador local. Foram recusados 14 pedidos, 20 exigiram confirmação e 18 foram permitidos. Os testes abrangem botões por posição e identificador, campos protegidos e pesquisas. Não enviam entradas ao ambiente de trabalho. |
 | MCP | As imagens 0.3.0, 0.3.1 e 0.3.2 com o Desktop Commander 0.3.9 mantiveram os nomes e esquemas das 36 ferramentas. O executável em Mono leu, escreveu, editou e moveu ficheiros de ensaio. Recusou ler e escrever fora da pasta. |
 | Paragem e retoma | Uma sessão sintética parou por MCP. O novo pedido sem imagem atualizada foi recusado. Com uma nova imagem fictícia, o pedido seguinte terminou e o anterior manteve-se parado. |
@@ -35,14 +36,19 @@ O ramo atualiza o motor privado da versão 0.1.0 com módulos opcionais. A [vers
 | Instalação e reposição | O PowerShell em Linux verificou as três imagens extraídas pelo `msiextract`. Com a extração do instalador substituída por uma cópia da imagem, passaram a preparação de raiz, as duas migrações, a repetição sem nova cópia, a reposição manual e automática e a preservação das preferências. Foram recusados um MSI incorreto, uma alteração local e uma ligação simbólica. |
 | Voz em português de Portugal | O detetor delimitou 22 amostras sintéticas com as quatro pausas e após 65 s de silêncio no primeiro ensaio. A paragem manual durante a transcrição e a retoma passaram. O ensaio usou Mono e as bibliotecas Linux de whisper.cpp 1.9.2 com os modelos da instalação. |
 
-**Limitação da voz.** Duas das três frases de paragem do conjunto principal de 17 ativaram a paragem. O Whisper transcreveu «Terminar conversa» como «Primeira conversa». Houve também erros de transcrição das cores. Conserva a paragem manual disponível. Falta testar o percurso completo com microfone, modelo visual e conta Codex de ensaio em Windows.
+**Limitação da voz.** Duas das três frases de paragem do conjunto principal de 17 ativaram a paragem. O Whisper transcreveu «Terminar conversa» como «Primeira conversa». Numa outra série de 12 amostras, o adaptador de ensaio só enviou um clique quando identificou o pedido e uma única cor conhecida. No Brave em Linux, 4 de 9 pedidos chegaram ao alvo certo. Os restantes 5 não geraram cliques. Foi reconhecida 1 de 3 paragens. A transcrição integral também falhou em algumas cores e paragens. O áudio delimitado foi idêntico nas quatro pausas selecionáveis para as 34 amostras.
+
+Conserva a paragem manual disponível. A voz, o modelo visual e a conta Codex de ensaio ainda precisam de uma prova conjunta no Windows. O ensaio de cliques com alvos fornecidos testa apenas o encaminhamento e a prevenção de repetições.
 
 #### Como repetir num ambiente descartável
 
-Em Windows x64, corre `.\Build.ps1 -Test` na raiz do repositório. Os dois ensaios seguintes usam a rede e pastas temporárias. No GitHub Actions, escolhe **Windows x64** no ramo a testar. As duas opções estão desligadas por predefinição.
+Em Windows x64, corre `.\Build.ps1 -Test` na raiz do repositório. No GitHub Actions, escolhe **Windows x64** no ramo a testar. As três opções seguintes usam a rede e estão desligadas por predefinição.
 
 - `.\tests\Freefall.Image.Tests.ps1` ou `freefall_images` extrai as três imagens validadas com `msiexec /a`. Testa as atualizações da 0.3.0 e 0.3.1 para a 0.3.2, a preservação das cópias e preferências e a integração com o Python de cada imagem.
 - `.\tests\Install.Modules.Tests.ps1` ou `full_modules` usa o ZIP recém-criado, prepara os três módulos sem atalhos e exercita o pacote npm 0.3.7 seguido da atualização explícita para a 0.3.9. A resolução das dependências transitivas depende do registo npm no dia do ensaio.
+- `voice_pt` usa apenas uma máquina descartável do GitHub. O [ensaio de voz](../tests/Voice.Windows.Tests.ps1) usa o executável do ZIP e as bibliotecas Windows do módulo de voz. Injeta áudio sintético diretamente no detetor, sem abrir o microfone. Exercita uma interrupção durante a transcrição, a retoma e as quatro pausas. Mede nove pedidos com cores, três paragens e duas frases que não devem acionar nada. Emite um aviso se faltar um alvo ou uma paragem e falha se detetar um alvo errado ou uma paragem indevida. Não envia comandos a janelas nem a fornecedores de IA. Verifica os resultados mesmo quando o processo termina com êxito.
+
+O gerador de ensaio [Piper 1.9.2](https://pypi.org/project/piper-tts/1.9.2/) usa GPL-3.0-or-later e corre num processo separado. A [ficha da voz Tugão](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/pt/pt_PT/tug%C3%A3o/medium/MODEL_CARD) indica CC0 para os dados. As bibliotecas têm [versões e hashes fixos](../tests/voice-windows.txt). O script verifica o modelo e a configuração por SHA-256. O ZIP não contém o gerador, a voz de síntese nem as amostras. As frases geradas no Windows são uma série independente da sequência usada no Brave em Linux.
 
 ### Histórico do Freefall 0.3.1 · 24 de dezembro de 2026
 

@@ -18,6 +18,7 @@ if ($env:LOCALAPPDATA -ne $local -or (Test-Path -LiteralPath $voice) -or
 $temp = Join-Path $env:RUNNER_TEMP ('omni-pt-' + [guid]::NewGuid().ToString('N'))
 $package = Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\OmniCommanderAI-0.1.0-win-x64.zip'
 $previousTls = [Net.ServicePointManager]::SecurityProtocol
+$previousLocal = $env:LOCALAPPDATA
 $null = [IO.Directory]::CreateDirectory($temp)
 try {
     [Net.ServicePointManager]::SecurityProtocol = $previousTls -bor [Net.SecurityProtocolType]::Tls12
@@ -50,13 +51,29 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot compile the voice probe' }
     # The VAD logs several lines per 32 ms frame. Keep them off the CI console.
     $details = Join-Path $temp 'native.log'
+    $summary = Join-Path $temp 'results.log'
     $arguments = '"{0}" "{1}" "{2}"' -f (Join-Path $portable 'OmniCommanderAI.exe'),$voice,$temp
-    $process = Start-Process -FilePath $probe -ArgumentList $arguments -PassThru -Wait -NoNewWindow -RedirectStandardError $details
+    $process = Start-Process -FilePath $probe -ArgumentList $arguments -PassThru -Wait -NoNewWindow -RedirectStandardError $details -RedirectStandardOutput $summary
+    Get-Content -LiteralPath $summary
     if ($process.ExitCode) {
         Get-Content -LiteralPath $details -Tail 20 | Where-Object { $_ -notmatch '^whisper_vad_' }
         throw 'Windows voice checks failed'
     }
+
+    # Only the classification results enter this stage. No real tab, account or login.
+    $env:LOCALAPPDATA = $temp
+    & $modules -Freefall
+    $engine = Join-Path $temp 'OmniCommanderAI\runtime-freefall\Freefall'
+    if ((Get-FreefallVersion $engine) -ne '0.3.2') { throw 'Unexpected Freefall version for Brave' }
+    $browserZip = Join-Path $temp 'brave.zip'
+    Save-VerifiedFile 'https://github.com/brave/brave-browser/releases/download/v1.101.68/brave-v1.101.68-win32-x64.zip' $browserZip '3b0d195a71f5264e5bd22195adc22cd7d97ec1189b217d6e9c1a7b1dab6db891'
+    $browser = Join-Path $temp 'browser'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($browserZip, $browser)
+    & (Join-Path $engine 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'brave_windows.py') (Join-Path $browser 'brave.exe') $summary
+    if ($LASTEXITCODE) { throw 'Brave integration checks failed' }
 } finally {
+    $env:LOCALAPPDATA = $previousLocal
     [Net.ServicePointManager]::SecurityProtocol = $previousTls
     Remove-Item -LiteralPath $temp -Recurse -Force
     # The clean hosted runner and its test-only voice folder are discarded after the job.

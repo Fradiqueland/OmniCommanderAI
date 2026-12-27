@@ -87,7 +87,8 @@ async def check_provider(bridge):
     print("PASS Codex defaults for voice and planning, explicit control and privacy flags")
 
 
-async def check_clicks(bridge, targets, click):
+async def check_clicks(bridge, targets, click, *, count=3):
+    assert count > 0 and len(targets) == count + 1
     session = NS(clock=SessionClock(), owner=True, local=False, mode="background",
                  id="s_" + "a" * 32, tasks={}, acted=[], action_times=[])
     session.validate_mode = lambda mode: None
@@ -102,8 +103,8 @@ async def check_clicks(bridge, targets, click):
         pos = cmds[0]["target"]
         received.append((pos["x"], pos["y"]))
         await click(*received[-1])
-        # Lose the acknowledgement after the third click has been delivered.
-        if session.current != 3:
+        # Lose the acknowledgement for the last delivered click.
+        if session.current != count:
             return {"ok": True, "at": session.clock.now()}
 
     session.label, session.request = label, request
@@ -118,15 +119,15 @@ async def check_clicks(bridge, targets, click):
             for denied in (f"double {x} {y}", f"click {x} {y} x2", 'type "texto"'):
                 assert (await sink.execute(parse_line(denied), frame)).error
             cmd = parse_line(f"click {x} {y}")
-            if i == 4:
+            if i == count + 1:
                 sink.stopping = lambda: True
                 assert (await sink.execute(cmd, frame)).error
                 break
             first, duplicate = await asyncio.gather(sink.execute(cmd, frame), sink.execute(cmd, frame))
-            assert duplicate.error and bool(first.error) == (i == 3)
+            assert duplicate.error and bool(first.error) == (i == count)
             assert (await sink.execute(cmd, frame)).error
-    assert received == targets[:3] and len(session.acted) == 2
-    print("PASS three consecutive requests, concurrent repeats, lost acknowledgement and stop")
+    assert received == targets[:count] and len(session.acted) == count - 1
+    print("PASS", count, "consecutive requests, concurrent repeats, lost acknowledgement and stop")
 
 
 async def check_control(work):

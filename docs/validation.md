@@ -23,27 +23,58 @@ Esta proposta aplica-se à pré-visualização 0.1.0 com módulos. O ramo princi
 
 - O [Freefall 0.4.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.4.0) melhora a entrega do texto em segundo plano no [Windows](https://github.com/walidboulanouar/freefall/blob/v0.4.0/clients/windows/README.md) e amplia a confirmação de ações sensíveis. O [cliente](https://github.com/walidboulanouar/freefall/blob/v0.4.0/clients/core/src/runner.rs) pode emitir `ok=true` acompanhado de `typed, but not verified`. Quando recebe esse aviso, o OmniCommander pede a verificação do campo e mantém a operação por confirmar. A ausência desse aviso por si só não comprova o conteúdo final do campo.
 - Os resultados de desempenho em macOS e a verificação automática após cada passo nessa plataforma não demonstram ganhos no Windows. O adaptador mantém a [configuração](https://github.com/walidboulanouar/freefall/blob/v0.4.0/src/freefall/config.py) sem controlo direto, com as confirmações ativas, reconhecimento local e sem gravação de sessões. Usa [ChatGPT através do Codex](https://github.com/walidboulanouar/freefall/blob/v0.4.0/src/freefall/providers/chatgpt.py) sem impor o novo modelo predefinido do Freefall.
-- [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) coincide com a [versão estável do npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). O servidor respeita o canal indicado após uma reversão e usa Broadcast quando não há indicação. Mantém-se a preparação local com Node.js ≥ 22.12.0. A ligação remota continua desligada. As dependências indiretas do npm podem variar e a função de PDF pode obter o Chrome.
+- [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) coincide com a [versão estável do npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). O dispositivo respeita o canal indicado pelo servidor após uma reversão e usa Broadcast quando não há indicação. Mantém-se a preparação local com Node.js ≥ 22.12.0. A ligação remota continua desligada. As dependências indiretas do npm podem variar e a função de PDF pode obter o Chrome.
 - As licenças do [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.4.0/LICENSE) e do [Desktop Commander MCP](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) continuam MIT. Os serviços, modelos e componentes de terceiros têm condições próprias. Ver [avisos](../NOTICE.md).
 
 #### Integridade e limites conhecidos
 
-O MSI x64 continua em pré-visualização e sem assinatura digital. O SHA-256 corresponde ao ficheiro `SHA256SUMS` e aos metadados da publicação. A impressão da pasta foi calculada a partir do MSI verificado, com o mesmo algoritmo de `scripts/Modules.ps1`.
+O MSI x64 continua em pré-visualização e sem assinatura digital. O SHA-256 corresponde à [lista oficial](https://github.com/walidboulanouar/freefall/releases/download/v0.4.0/SHA256SUMS) e aos metadados da publicação. O SHA-256 da lista ordenada de ficheiros foi calculado a partir do MSI verificado, com o mesmo algoritmo de `scripts/Modules.ps1`.
 
 | Objeto | Resultado |
 | --- | --- |
 | MSI de 32 313 254 bytes | `39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99` |
 | Imagem privada de 2 628 ficheiros | `7e8b9444f97bfe50df5efe054e442001e8e4fe005b7de0651c2c1038634ea075` |
 | Código Python do Freefall na imagem | 148 ficheiros comparados com a [revisão publicada](https://github.com/walidboulanouar/freefall/tree/e2644207c196d70f737a4a4260e30a34baefe470/src/freefall), normalizando as terminações de linha |
-| Pacote npm 0.3.9 | SHA-512, assinatura do registo, proveniência e conteúdo do pacote verificados |
+| Pacote npm 0.3.9 | SHA-512, assinatura do registo, [proveniência](https://registry.npmjs.org/-/npm/v1/attestations/@wonderwhy-er%2Fdesktop-commander@0.3.9) e 313 ficheiros verificados |
 
-A [compilação oficial](https://github.com/walidboulanouar/freefall/actions/runs/52416067991) passou. A [bateria de testes da mesma revisão](https://github.com/walidboulanouar/freefall/actions/runs/52416035836) registou uma falha de espera por uma página ainda a carregar em Windows e macOS. Em macOS também falhou a leitura de JSON do atualizador. Os três casos passaram numa primeira repetição isolada em Linux. Continua a ser necessário confirmar a estabilidade nas plataformas afetadas.
+A [compilação oficial](https://github.com/walidboulanouar/freefall/actions/runs/52416067991) passou. A [bateria de testes da mesma revisão](https://github.com/walidboulanouar/freefall/actions/runs/52416035836) registou uma falha de espera por uma página ainda a carregar em Windows e macOS. Em macOS também falhou a leitura de JSON do atualizador. O teste de espera usa uma decisão simulada para macOS mesmo quando corre num executor Windows. Ainda é necessário confirmar a estabilidade nas plataformas afetadas.
 
 #### Ensaios de integração
 
-Com sessões sintéticas, o adaptador apresentou os mesmos 36 nomes e esquemas MCP com as quatro imagens do Freefall. Foram testadas operações de ficheiros com Unicode e limites de pastas, mudança de endereço de controlo, cancelamento, retoma com uma imagem nova, divisão de mensagens do Codex e bloqueio de cliques repetidos. Os pedidos simulados deixam o modelo e o nível de raciocínio ao critério do Codex. A bateria de segurança para Windows verificou 72 decisões na 0.4.0, com 14 recusas, 40 confirmações e 18 autorizações.
+No [ensaio completo em Windows x64](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52646466485), foram usadas pastas temporárias e definições artificiais. O [segundo ensaio](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52647526518) acrescentou testes para a espera por um botão e a ativação por elemento. Repetiu a compilação, as migrações do Freefall, a voz e o Brave. A preparação de raiz dos três módulos só foi pedida na primeira execução.
 
-Para repetir numa máquina Windows x64 descartável, usa o fluxo `Windows x64` com as opções `freefall_images`, `voice_pt` e `full_modules`. Os resultados anteriores estão separados abaixo.
+| Área | Resultado e alcance |
+| --- | --- |
+| Pacote Windows | Compilação, autoteste, HTTP local e dez cenários de atualização. Verificação independente do SHA-256 do artefacto, ZIP e executável x64, além dos 13 ficheiros auxiliares comparados com a revisão do código. |
+| Instalação | O ZIP preparou o Freefall 0.4.0, a voz e o Desktop Commander MCP 0.3.9. O instalador preservou a 0.3.7 até ao pedido explícito de atualização. A cópia e a repetição mantiveram os restantes módulos e as definições. O ensaio de falha simulada repôs a cópia do servidor. |
+| Freefall | As imagens privadas 0.3.0, 0.3.1 e 0.3.2 passaram a 0.4.0. A repetição manteve uma cópia da versão anterior e preservou as definições. O instalador recusou ficheiros alterados. |
+| Segurança | 72 decisões sintéticas com as regras do Windows na 0.4.0. Houve 14 recusas, 40 confirmações e 18 autorizações. Os 52 casos de referência da 0.3.2 também passaram. A 0.4.0 pediu confirmação ao reutilizar um texto já classificado como palavra-passe. |
+| MCP | O executável de Windows, ensaiado em Mono com o servidor 0.3.9 e o código Python das quatro imagens, manteve os nomes e esquemas das 36 ferramentas. Passaram a escrita e leitura de texto com acentos, as recusas de acesso fora da pasta, o cancelamento e a retoma após uma imagem nova. |
+| Codex | O transporte simulado recebeu as opções explícitas e confirmou a ausência dos parâmetros de modelo e raciocínio no modo herdado. Passaram as respostas em várias partes, a inicialização local e a recusa de um endereço de controlo alterado. Sem ligação a uma conta. |
+| Página em carregamento | A [simulação](../tests/freefall_navigation.py) manteve o mesmo identificador para um botão cujo texto mudou. A 0.4.0 esperou por «Azul», ignorou os estados intermédios e, num segundo ensaio, não enviou o clique após a paragem. Este cenário cobre o adaptador num Windows descartável e não reproduz todas as condições dos testes oficiais. |
+
+#### Voz sintética e Brave no Windows
+
+No Windows, o [ensaio no Brave 1.101.68](../tests/brave_windows.py) registou três cliques consecutivos por coordenadas e três por referência a elementos. Houve uma única ativação por pedido mesmo ao repetir em simultâneo ou perder a resposta. A página local, sem rede, recebeu também três cliques associados às cores reconhecidas na voz. O teste fornece as posições dos botões. A escolha dos alvos pelo modelo visual continua por validar.
+
+| Ensaio com o Whisper Base | Alvos reconhecidos | Paragens reconhecidas | Controlos sem ação |
+| --- | --- | --- | --- |
+| Windows, série de 14 frases | 3 de 9 | 2 de 3 | 2 de 2 |
+| Linux, mesma lista de frases sintetizada localmente | 5 de 9 | 3 de 3 | 2 de 2 |
+| Linux, 18 frases adicionais com «Carrega» e «Prima» | 1 de 9 | 1 de 3 | 6 de 6 |
+
+**A voz continua a falhar comandos.** No Windows, as 14 frases geraram texto, com dois acertos no azul e um no verde. O vermelho falhou nas três tentativas. A frase «Por favor, terminar conversa» não foi reconhecida. O resultado é igual ao do [ensaio da 0.3.2](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52035846594). O classificador de teste não registou cores erradas nem paragens indevidas. Uma transcrição incompleta continua a poder induzir o modelo visual em erro. A falta de um alvo ou de uma paragem gera um aviso mesmo quando o teste termina com êxito. A interrupção manual da transcrição, a retoma, 65 segundos de silêncio e as pausas de 0,8, 1,3, 2 e 3 segundos passaram.
+
+As séries de Linux usam as bibliotecas locais do whisper.cpp 1.9.2 e áudio sintético próprio. Na série de 14 frases, testámos ainda uma indicação inicial em português, descodificação simples, ausência de segunda tentativa, pesquisa com duas hipóteses e uma janela de áudio menor. Nenhuma variante melhorou o número de alvos reconhecidos. Mantivemos o modelo e as definições. Estes resultados com uma voz sintética não permitem prever a precisão com uma pessoa. Antes de executar automaticamente, testa em **Simular**, confirma o texto e usa **Parar** se a aplicação continuar a ouvir.
+
+#### Verificações complementares em Linux
+
+- Dos 16 050 casos distintos publicados pelo [Freefall](https://github.com/walidboulanouar/freefall/tree/v0.4.0/tests), 15 971 passaram após repetir os testes afetados pelo ambiente e 79 foram ignorados por requisitos do sistema ou da árvore de desenvolvimento. A primeira execução teve 15 968 êxitos, 2 falhas por falta do comando `sleep` no caminho permitido aos processos simulados e 80 omissões. Com o utilitário disponível e um grupo privado para a conta fictícia, os dois testes de tempo limite e um caso adicional passaram. Mantivemos os testes e os limites originais. Os três casos com falhas na validação oficial passaram em cinco repetições consecutivas separadas em Linux.
+- Os nove ficheiros de [testes MQTT da versão 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/tree/v0.3.9/test) produziram 40 resultados positivos no executor de testes do Node.js com o código distribuído no npm. Os ensaios confirmaram o canal de execução após uma reversão e o recurso a Broadcast quando falta a indicação. Usaram ligações locais e serviços simulados. Ficou por testar o serviço alojado e o emparelhamento remoto.
+- A pesquisa MCP encontrou o ficheiro certo por nome e conteúdo em 4 096 ficheiros sintéticos. A entrada e a saída de um processo interativo preservaram os acentos. Uma resposta inicial de um processo muito rápido chegou vazia. Em duas séries de 12 e 40 repetições, o texto chegou na resposta inicial e na leitura explícita. Se faltar a saída, usa `read_process_output` com o identificador do processo antes de repetir a operação.
+- O npm assinalou seis dependências obsoletas em Windows e Linux. O [registo de buffers 0.1.1](https://registry.npmjs.org/buffers/0.1.1) omite a licença. Revê os termos de cada componente antes de redistribuir as dependências. O ZIP da aplicação não as inclui.
+
+**Reprodução.** Numa máquina Windows x64 descartável, usa o fluxo `Windows x64` com `freefall_images`, `voice_pt` e `full_modules`. A primeira opção extrai quatro imagens com `msiexec /a` e valida três migrações. A segunda usa o executável do ZIP, áudio sintético e um perfil novo do Brave. A terceira prepara o ZIP de raiz e verifica os módulos e as preferências. Confere o aviso de reconhecimento mesmo que a execução termine com êxito. Faltam validar o percurso completo com microfone, conta de ensaio do Codex, modelo visual e janelas de teste.
 
 ### Histórico do Freefall 0.3.2 · 27 de dezembro de 2026
 
@@ -106,9 +137,9 @@ Mantivemos o Base. Neste ensaio, o Small reconheceu mais três alvos, demorou ma
 
 **Testes do Freefall em Linux.** De 7 924 casos distintos do [código 0.3.2](https://github.com/walidboulanouar/freefall/tree/v0.3.2/tests), 7 884 passaram e 40 foram ignorados por requisitos da plataforma, da língua do sistema ou da árvore de desenvolvimento. A primeira execução teve 3 falhas e 41 omissões. A repetição usou o histórico Git, o utilitário de sistema em falta e a referência 0.3.1 para a comparação entre versões. O limite de 10 ms de um teste de desempenho foi excedido em duas execuções. O mesmo teste passou nas duas versões em execuções separadas. Não alterámos os testes nem os limites. A [validação oficial](https://github.com/walidboulanouar/freefall/actions/runs/51944164685) também passou.
 
-#### Como repetir num ambiente descartável
+#### Como repetir os ensaios da 0.3.2
 
-Em Windows x64, corre `.\Build.ps1 -Test` na raiz do repositório. No GitHub Actions, escolhe **Windows x64** no ramo a testar. As três opções seguintes usam a rede e estão desligadas por predefinição.
+Na [revisão de 27 de dezembro](https://github.com/Fradiqueland/OmniCommanderAI/tree/7d852b6bce465970421482bafa8d8f3ba29a6c1a), em Windows x64, corre `.\Build.ps1 -Test` na raiz do repositório. No GitHub Actions, escolhe **Windows x64** no ramo a testar. As três opções seguintes usam a rede e estão desligadas por predefinição.
 
 - `.\tests\Freefall.Image.Tests.ps1` ou `freefall_images` extrai as três imagens validadas com `msiexec /a`. Testa as atualizações da 0.3.0 e 0.3.1 para a 0.3.2, a preservação das cópias e preferências e a integração com o Python de cada imagem.
 - `.\tests\Install.Modules.Tests.ps1` ou `full_modules` usa o ZIP recém-criado, prepara os três módulos sem atalhos e exercita o pacote npm 0.3.7 seguido da atualização explícita para a 0.3.9. A resolução das dependências transitivas depende do registo npm no dia do ensaio.
@@ -145,7 +176,7 @@ O executável Windows em Mono usou as bibliotecas Linux de whisper.cpp 1.9.2 e o
 
 A [bateria Python oficial da 0.3.1](https://github.com/walidboulanouar/freefall/tree/v0.3.1/tests) foi executada separadamente com Python 3.12 em Linux, sem acesso à rede externa. Dos 7 428 casos recolhidos, 7 388 passaram e 40 foram ignorados pelo projeto. A contagem inclui dez testes recuperados com PowerShell e ShellCheck. As omissões dependem do sistema operativo, do idioma do terminal ou de ficheiros ausentes da publicação.
 
-### Desktop Commander MCP 0.3.9 · 23 de dezembro de 2026
+### Histórico do Desktop Commander MCP 0.3.9 · 23 de dezembro de 2026
 
 O [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) coincide com a versão estável do [npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). A [comparação desde a 0.3.7](https://github.com/wonderwhy-er/DesktopCommanderMCP/compare/v0.3.7...v0.3.9) mostra uma correção no encaminhamento remoto. O dispositivo respeita o canal que o servidor escolheu para cada pedido, MQTT ou Broadcast, mesmo após uma reversão. Se faltar a indicação ou o valor for nulo, usa Broadcast. A instalação local mantém o requisito de Node.js 22.12 ou posterior. O OmniCommander não ativa o [canal MQTT](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/docs/mqtt-doorbell.md) nem associa uma conta remota.
 

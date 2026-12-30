@@ -40,7 +40,7 @@ Com **Executar após ditado** e **Conversa contínua** ativos, a escuta regressa
 
 O sinal ascendente indica que podes voltar a falar. Diz **«Terminar conversa»** para desligar a escuta. Se os sinais estiverem ativos, ouves o sinal descendente.
 
-**Confirma que a escuta parou.** Se ainda vires **A ouvir**, clica em **Parar**. Nos [ensaios com voz sintética](docs/validation.md#voz-e-brave-no-windows) houve frases de paragem e pedidos de clique que a aplicação não reconheceu. Antes de ativares **Executar após ditado**, experimenta os teus comandos e lê o texto que aparece.
+**Confirma que a escuta parou.** Se ainda vires **A ouvir**, clica em **Parar**. Nos [ensaios com voz sintética](docs/validation.md#voz-sintética-e-brave-no-windows) houve frases de paragem e pedidos de clique que a aplicação não reconheceu. Antes de ativares **Executar após ditado**, experimenta os teus comandos e lê o texto que aparece.
 
 Durante a execução visual podes premir Esc duas vezes. **Parar tarefas** cancela as tarefas locais ativas e revoga a autorização da janela. Não desfaz ações já efetuadas e não controla instâncias MCP iniciadas por outros programas.
 

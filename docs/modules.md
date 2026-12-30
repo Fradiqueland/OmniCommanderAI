@@ -10,7 +10,7 @@ Se precisares de repetir a preparação, abre o Windows PowerShell na pasta do O
 .\scripts\Modules.ps1 -All
 ```
 
-A primeira preparação requer internet. Numa máquina sem componentes anteriores, estima pelo menos **228 MB de transferências** e **349 MB em disco** só para Freefall, voz e Node.js. Acrescem as dependências do Desktop Commander, a cache do npm, os ficheiros temporários e, possivelmente, o Chrome. O servidor pode obter o Chrome ao iniciar para produzir PDF. Vê os detalhes abaixo antes de o ativar.
+A primeira preparação requer internet. Numa máquina sem componentes anteriores, reserva cerca de **228 MB de transferências** e **354 MB em disco** só para Freefall, voz e Node.js. Acrescem as dependências do Desktop Commander, a cache do npm, os ficheiros temporários e, possivelmente, o Chrome. O servidor pode obter o Chrome ao iniciar para produzir PDF. Vê os detalhes abaixo antes de o ativar.
 
 O processo preserva os módulos concluídos se um componente posterior falhar. Podes também repetir apenas a etapa em falta com `-Freefall`, `-Voice` ou `-Commander`. Fecha e volta a abrir o OmniCommander AI ou a ligação MCP depois da preparação.
 
@@ -38,21 +38,23 @@ Os três downloads têm SHA-256 fixado no script. O ditado é processado localme
 
 O instalador procura primeiro o motor privado em `%LOCALAPPDATA%\OmniCommanderAI\runtime-freefall\Freefall`. Se existir apenas a instalação em `%ProgramFiles%\Freefall`, reutiliza-a quando encontra o cliente, o Python e a interface de comandos. A gestão e a verificação dessa instalação externa ficam a cargo do Freefall.
 
-Numa instalação nova, o script transfere o [MSI oficial do Freefall 0.3.2 para Windows x64](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2). Confere o SHA-256, usa o Windows Installer para extrair uma imagem privada (`/a`) e verifica os 2 552 ficheiros antes de os colocar na pasta definitiva. O script mantém o PATH e os atalhos do Windows. Uma política empresarial pode bloquear a extração. O cliente Windows continua em pré-visualização e o MSI ainda não tem assinatura digital.
+Numa instalação nova, o script transfere o [MSI oficial do Freefall 0.4.0 para Windows x64](https://github.com/walidboulanouar/freefall/releases/tag/v0.4.0). Confere o SHA-256, usa o Windows Installer para extrair uma imagem privada (`/a`) e verifica os 2 628 ficheiros antes de os colocar na pasta definitiva. O script mantém o PATH e os atalhos do Windows. Uma política empresarial pode bloquear a extração. O cliente Windows continua em pré-visualização e o MSI ainda não tem assinatura digital.
 
 ### Atualizar o motor privado
 
-**Se já tiveres o Freefall 0.3.0 ou 0.3.1**, as opções `-Freefall` e `-All` mantêm essa versão. Para atualizar só o motor privado, fecha o OmniCommander e os clientes MCP. Reserva espaço para a nova cópia, o MSI e a extração temporária. Executa o comando seguinte na pasta do OmniCommander.
+**Se já tiveres o Freefall 0.3.0, 0.3.1 ou 0.3.2**, as opções `-Freefall` e `-All` mantêm essa versão. Para atualizar só o motor privado, fecha o OmniCommander e os clientes MCP. Reserva espaço para a nova cópia, o MSI e a extração temporária. Executa o comando seguinte na pasta do OmniCommander.
 
 ```powershell
 .\scripts\Modules.ps1 -UpdateFreefall
 ```
 
-O script volta a verificar a pasta antiga depois de preparar a nova. Recusa versões desconhecidas, ficheiros em falta, modificados ou adicionais e ligações simbólicas na árvore verificada. Se já tiveres a 0.3.2, termina sem nova transferência. As preferências ficam fora da pasta substituída.
+O script volta a verificar a pasta antiga depois de preparar a nova. Recusa versões desconhecidas, ficheiros em falta, modificados ou adicionais e ligações simbólicas na árvore verificada. Se já tiveres a 0.4.0, termina sem nova transferência. As preferências ficam fora da pasta substituída.
 
 O instalador guarda a cópia anterior em `runtime-freefall\Freefall-backup-<versão>-…` e tenta repô-la se a troca falhar. Para recuperares a versão anterior, fecha a aplicação e os clientes, muda o nome da pasta privada `Freefall` para um nome livre e dá à cópia o nome `Freefall`. Volta a abrir o OmniCommander e confirma o funcionamento em modo **Simular**.
 
-A versão 0.3.2 reforça as proteções em ações como reiniciar ou desligar o computador, conceder permissões do Windows, fazer pagamentos e introduzir credenciais. O cliente de voz recusa uma ação que exige confirmação. Algumas etapas anteriores podem já ter terminado. Verifica o resultado antes de voltares a pedir a tarefa. Os avisos de um site podem ter um tratamento diferente dos pedidos do Windows. Consulta a [validação dos módulos](validation.md#revisão-dos-módulos).
+A versão 0.4.0 melhora a entrega do texto em segundo plano no Windows e pede confirmação em mais situações, como envios e eliminações. Se o Freefall avisar que não conseguiu verificar o texto, o OmniCommander pede que confiras o campo antes de repetir. Quando uma ação exige confirmação, o cliente de voz interrompe o pedido. Algumas etapas anteriores podem já ter terminado.
+
+O modo de controlo direto do rato e teclado continua desativado. O OmniCommander mantém o modelo e o nível de raciocínio que o Codex aplicar à sessão. Consulta os [resultados e limites dos testes](validation.md#revisão-dos-módulos) antes da atualização.
 
 ## Desktop Commander MCP
 

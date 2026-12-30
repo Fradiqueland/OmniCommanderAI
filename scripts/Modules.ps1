@@ -101,6 +101,7 @@ function Get-FreefallPins {
         '0.3.0' = 'b1388294a4bb0951e41fd2a83b25a5d3ba29a398ee907765c4a9b1b8d804a87d'
         '0.3.1' = '00ca8f3fb4c4c3568287d5aae6f388bb3cc8f1ca0077ad48b157e3a6de93e2e1'
         '0.3.2' = 'e75a7e85f624acdde8645473839537ecffba405c2b01a89c0411ef0bf60d237e'
+        '0.4.0' = '7e8b9444f97bfe50df5efe054e442001e8e4fe005b7de0651c2c1038634ea075'
     }
 }
 
@@ -135,7 +136,7 @@ function Expand-FreefallImage([string]$msi, [string]$image) {
 }
 
 function Install-Freefall([switch]$Upgrade) {
-    $current = '0.3.2'
+    $current = '0.4.0'
     $parent = Join-Path $root 'runtime-freefall'
     $target = Join-Path $parent 'Freefall'
     if (Test-Path -LiteralPath $parent) { Assert-ModuleFolder $parent }
@@ -149,7 +150,7 @@ function Install-Freefall([switch]$Upgrade) {
             Write-Warning "Mantive o Freefall $installed. Para atualizar, fecha o OmniCommander e os clientes MCP e usa -UpdateFreefall."
             return
         }
-        if ($installed -notin '0.3.0','0.3.1') { throw 'Só é possível atualizar um motor privado 0.3.0 ou 0.3.1.' }
+        if ($installed -notin '0.3.0','0.3.1','0.3.2') { throw 'Só é possível atualizar um motor privado 0.3.0, 0.3.1 ou 0.3.2.' }
     } elseif ($Upgrade) {
         throw 'Não existe um motor privado para atualizar. Usa -Freefall para preparar o motor ou gere a instalação externa no Freefall.'
     } elseif (Test-Freefall (Join-Path $programs 'Freefall')) {
@@ -159,7 +160,7 @@ function Install-Freefall([switch]$Upgrade) {
 
     Write-Output "A preparar o motor visual Freefall $current…"
     $msi = Join-Path $stage 'Freefall-windows-x64.msi'
-    Save-VerifiedFile 'https://github.com/walidboulanouar/freefall/releases/download/v0.3.2/Freefall-windows-x64.msi' $msi '146223ce08cc334e49f388a767fa00d15088e561caff42fd3ade8ce24e6e2e19'
+    Save-VerifiedFile 'https://github.com/walidboulanouar/freefall/releases/download/v0.4.0/Freefall-windows-x64.msi' $msi '39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99'
 
     $source = Expand-FreefallImage $msi (Join-Path $stage 'ff')
     if ((Get-FreefallVersion $source) -ne $current) { throw "O motor extraído não é o Freefall $current." }

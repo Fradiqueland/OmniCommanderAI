@@ -1,6 +1,8 @@
 """Run with the validated Freefall Python image. Never start Codex or a desktop client."""
 import ast
 import asyncio
+from contextlib import redirect_stdout, redirect_stderr
+from io import StringIO
 import os
 from pathlib import Path
 import re
@@ -9,6 +11,7 @@ import tempfile
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock, patch
 
+from freefall import __version__
 from freefall.brain import RunResult
 from freefall.clock import SessionClock
 from freefall.commands import parse_line
@@ -36,6 +39,40 @@ def adapter(work):
     return NS(create=scope["create"], watch_clicks=scope["watch_clicks"])
 
 
+def check_startup():
+    # Parse the adapter's command without starting the Store binary or a real server.
+    from freefall import cli
+    source = (ENGINE / "ligacao.py").read_text(encoding="utf-8")
+    argv, = (call.args[0] for call in ast.walk(ast.parse(source)) if isinstance(call, ast.Call)
+             and isinstance(call.func, ast.Attribute) and call.func.attr == "main"
+             and isinstance(call.func.value, ast.Name) and call.func.value.id == "cli")
+    # Only the config path and the port are variable.
+    args = [ast.literal_eval(arg) if isinstance(arg, ast.Constant) else None for arg in argv.elts]
+    for flag, value in (("--config", str(ENGINE / "voz.toml")), ("--port", "8765")):
+        index = args.index(flag) + 1
+        assert args[index] is None
+        args[index] = value
+    assert None not in args
+    parsed = cli.build_parser().parse_args(args)
+    assert parsed.only_named_hosted
+    output = StringIO()
+    marker = "brain listening on ws://127.0.0.1:8765/v1/session (provider=chatgpt:"
+
+    async def bind(host, port, cfg, on_listening, allow_remote):
+        assert (host, port) == ("127.0.0.1", 8765) and not allow_remote
+        assert cfg.provider == "chatgpt:" and not cfg.codex_effort and cfg.decider == "local"
+        assert cfg.stt == "off" and cfg.confirmations and not cfg.drive_allowed and not cfg.log_sessions
+        assert marker not in output.getvalue()
+        on_listening()
+
+    with redirect_stdout(output), redirect_stderr(output), patch("freefall.typed_text.scrub_console"), \
+            patch("freefall.server.serve", bind), \
+            patch.object(cli, "run_until_terminated", lambda start: asyncio.run(start())):
+        assert not parsed.func(parsed)
+    assert output.getvalue().count(marker) == 1
+    print("PASS Freefall 0.4.0 loopback-only startup and readiness after simulated bind")
+
+
 class Transport:
     """Record the provider's actual JSON-RPC parameters without using an account."""
     closed = False
@@ -56,7 +93,12 @@ class Transport:
         if method == "thread/start":
             return {"thread": {"id": "fixture"}}
         assert method == "turn/start" and params["threadId"] == "fixture"
-        self.queue.put_nowait({"method": "item/agentMessage/delta", "params": {"delta": "ok"}})
+        # A command split over two deltas, then a new message in the same turn.
+        parts = [("1", "say "), ("1", "Pronto")]
+        if __version__ == "0.4.0":
+            parts.append(("2", "done"))
+        for item, text in parts:
+            self.queue.put_nowait({"method": "item/agentMessage/delta", "params": {"itemId": item, "delta": text}})
         self.queue.put_nowait({"method": "turn/completed", "params": {"turn": {"status": "completed"}}})
         return {"turn": {"id": "fixture-turn"}}
 
@@ -65,6 +107,10 @@ async def check_provider(bridge):
     cfg = load_config(ENGINE / "voz.toml")
     assert cfg.provider == "chatgpt:" and not cfg.codex_effort
     assert cfg.confirmations and not cfg.log_sessions and not cfg.drive_allowed
+    assert cfg.decider == "local" and cfg.stt == "off" and cfg.stt_language == "pt"
+    if __version__ == "0.4.0":
+        from freefall.config import read_back_flags
+        assert read_back_flags(cfg, "windows") == (False, False)
     with patch.object(chatgpt, "create", bridge.create):
         voice = get_provider(cfg.provider, cfg)
         plan = bridge.create("", None)
@@ -77,7 +123,8 @@ async def check_provider(bridge):
 
             with patch.object(provider, "_client", client):
                 result = [item async for item in provider.stream([chatgpt.Message("user", "teste")])]
-            assert "".join(result).strip() == "ok"
+            expected = ["say Pronto", "done"] if __version__ == "0.4.0" else ["say Pronto"]
+            assert "".join(result).splitlines() == expected
             thread, turn = transport.calls["thread/start"], transport.calls["turn/start"]
             assert thread["sandbox"] == "read-only" and thread["ephemeral"]
             if provider is override:
@@ -153,6 +200,15 @@ async def check_control(work):
             with patch.dict(bridge.call.__globals__, active=lambda: row, socket_path=lambda p: endpoint):
                 assert (await server["freefall_status"]())["connected"]
                 assert await bridge.call("tasks") == []
+                # The bridge refuses a changed endpoint before it issues a command.
+                other = dict(row, control=port % 65535 + 1)
+                with patch.dict(bridge.call.__globals__, active=lambda: other):
+                    try:
+                        await bridge.call("tasks")
+                    except ValueError as exc:
+                        assert "sessão mudou" in str(exc)
+                    else:
+                        raise AssertionError("Accepted a changed endpoint")
                 assert await bridge.call("set_mode", mode="dry-run") == {"mode": "dry-run"}
                 first = session.tasks.add("Primeiro pedido", activate=True)
                 session.current = first.id
@@ -187,4 +243,6 @@ async def main():
 
 
 if __name__ == "__main__":
+    if __version__ == "0.4.0":
+        check_startup()
     asyncio.run(main())

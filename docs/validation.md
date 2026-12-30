@@ -1,6 +1,6 @@
 # Validação da versão 0.1.0
 
-A versão é uma pré-visualização. A primeira tabela regista os ensaios originais da 0.1.0. A [revisão dos módulos](#revisão-dos-módulos) indica os resultados com o Freefall 0.3.2 e o Desktop Commander MCP 0.3.9.
+A versão é uma pré-visualização. A primeira tabela regista os ensaios originais da 0.1.0. A [revisão dos módulos](#revisão-dos-módulos) indica os resultados com o Freefall 0.4.0 e o Desktop Commander MCP 0.3.9.
 
 | Área | Verificação concluída | Limite |
 | --- | --- | --- |
@@ -15,7 +15,37 @@ A versão é uma pré-visualização. A primeira tabela regista os ensaios origi
 
 ## Revisão dos módulos
 
-### Freefall 0.3.2 · 27 de dezembro de 2026
+### Freefall 0.4.0 e Desktop Commander MCP 0.3.9 · 30 de dezembro de 2026
+
+Esta proposta aplica-se à pré-visualização 0.1.0 com módulos. O ramo principal prepara o Freefall 0.3.0 e o Desktop Commander MCP 0.3.7. A atualização de motores privados é explícita. A [preparação](modules.md) conserva as versões reconhecidas e as preferências.
+
+#### Fontes e compatibilidade
+
+- O [Freefall 0.4.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.4.0) melhora a entrega do texto em segundo plano no [Windows](https://github.com/walidboulanouar/freefall/blob/v0.4.0/clients/windows/README.md) e amplia a confirmação de ações sensíveis. O [cliente](https://github.com/walidboulanouar/freefall/blob/v0.4.0/clients/core/src/runner.rs) pode emitir `ok=true` acompanhado de `typed, but not verified`. Quando recebe esse aviso, o OmniCommander pede a verificação do campo e mantém a operação por confirmar. A ausência desse aviso por si só não comprova o conteúdo final do campo.
+- Os resultados de desempenho em macOS e a verificação automática após cada passo nessa plataforma não demonstram ganhos no Windows. O adaptador mantém a [configuração](https://github.com/walidboulanouar/freefall/blob/v0.4.0/src/freefall/config.py) sem controlo direto, com as confirmações ativas, reconhecimento local e sem gravação de sessões. Usa [ChatGPT através do Codex](https://github.com/walidboulanouar/freefall/blob/v0.4.0/src/freefall/providers/chatgpt.py) sem impor o novo modelo predefinido do Freefall.
+- [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) coincide com a [versão estável do npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). O servidor respeita o canal indicado após uma reversão e usa Broadcast quando não há indicação. Mantém-se a preparação local com Node.js ≥ 22.12.0. A ligação remota continua desligada. As dependências indiretas do npm podem variar e a função de PDF pode obter o Chrome.
+- As licenças do [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.4.0/LICENSE) e do [Desktop Commander MCP](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) continuam MIT. Os serviços, modelos e componentes de terceiros têm condições próprias. Ver [avisos](../NOTICE.md).
+
+#### Integridade e limites conhecidos
+
+O MSI x64 continua em pré-visualização e sem assinatura digital. O SHA-256 corresponde ao ficheiro `SHA256SUMS` e aos metadados da publicação. A impressão da pasta foi calculada a partir do MSI verificado, com o mesmo algoritmo de `scripts/Modules.ps1`.
+
+| Objeto | Resultado |
+| --- | --- |
+| MSI de 32 313 254 bytes | `39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99` |
+| Imagem privada de 2 628 ficheiros | `7e8b9444f97bfe50df5efe054e442001e8e4fe005b7de0651c2c1038634ea075` |
+| Código Python do Freefall na imagem | 148 ficheiros comparados com a [revisão publicada](https://github.com/walidboulanouar/freefall/tree/e2644207c196d70f737a4a4260e30a34baefe470/src/freefall), normalizando as terminações de linha |
+| Pacote npm 0.3.9 | SHA-512, assinatura do registo, proveniência e conteúdo do pacote verificados |
+
+A [compilação oficial](https://github.com/walidboulanouar/freefall/actions/runs/52416067991) passou. A [bateria de testes da mesma revisão](https://github.com/walidboulanouar/freefall/actions/runs/52416035836) registou uma falha de espera por uma página ainda a carregar em Windows e macOS. Em macOS também falhou a leitura de JSON do atualizador. Os três casos passaram numa primeira repetição isolada em Linux. Continua a ser necessário confirmar a estabilidade nas plataformas afetadas.
+
+#### Ensaios de integração
+
+Com sessões sintéticas, o adaptador apresentou os mesmos 36 nomes e esquemas MCP com as quatro imagens do Freefall. Foram testadas operações de ficheiros com Unicode e limites de pastas, mudança de endereço de controlo, cancelamento, retoma com uma imagem nova, divisão de mensagens do Codex e bloqueio de cliques repetidos. Os pedidos simulados deixam o modelo e o nível de raciocínio ao critério do Codex. A bateria de segurança para Windows verificou 72 decisões na 0.4.0, com 14 recusas, 40 confirmações e 18 autorizações.
+
+Para repetir numa máquina Windows x64 descartável, usa o fluxo `Windows x64` com as opções `freefall_images`, `voice_pt` e `full_modules`. Os resultados anteriores estão separados abaixo.
+
+### Histórico do Freefall 0.3.2 · 27 de dezembro de 2026
 
 O ramo atualiza o motor privado da versão 0.1.0 com módulos opcionais. A [versão 0.3.2](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2) corrige uma confirmação em falta e reforça o controlo das ações do sistema, autorizações, pagamentos e credenciais. A [comparação com a 0.3.1](https://github.com/walidboulanouar/freefall/compare/v0.3.1...v0.3.2) mantém as dependências Python, o fornecedor ChatGPT e o protocolo usado pelo adaptador. A nova verificação do foco descrita nas notas para Mac não se aplica ao Windows.
 

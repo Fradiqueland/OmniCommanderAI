@@ -95,6 +95,9 @@ namespace Omni {
                !Encoding.UTF8.GetString(Resource("servidor.py")).Contains("desktop_fallback=False")||
                !Encoding.UTF8.GetString(Resource("ligacao.py")).Contains("trusted_store_binary")||
                !ImportPlan.Test()||!LocalSteps.Test())return 1;
+            const string uncheckedText="c_000000000002 ok=true typed, but not verified: the app's text could not be read back (read_failed)";
+            if(!Motor.UnverifiedTyping("c_000000000001 ok=true \r\n"+uncheckedText+"\r\n")||
+               Motor.UnverifiedTyping("say: "+uncheckedText)||Motor.UnverifiedTyping("c_000000000001 ok=true \n"))return 1;
             var config=Path.Combine(Home,"preferences.json");
             if(File.Exists(config))Preferences.Parse(File.ReadAllText(config));
             return 0;

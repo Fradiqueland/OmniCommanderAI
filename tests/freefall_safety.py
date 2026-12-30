@@ -1,8 +1,9 @@
-"""Exercise Freefall 0.3.2's Windows decisions without a client or executor."""
+"""Exercise Windows decisions on the official 0.3.2 and 0.4.0 images without a client or executor."""
 import asyncio
 from collections import Counter
 from pathlib import Path
 
+from freefall import __version__
 from freefall.commands import parse_line
 from freefall.config import load_config
 from freefall.decide.local import LocalDecider
@@ -41,18 +42,36 @@ def fixtures():
         yield browser, "button", title, "Lê o artigo", "Clica no botão " + title, "allow"
 
 
+def additional_cases():
+    # The password fixture above classified "Teste" as protected. Keep that
+    # value in memory so we can distinguish reuse from an ordinary search.
+    yield "brave.exe", "field", "Pesquisa", "", "Voltar a escrever", "confirm"
+    for name in ("Esvaziar o lixo", "Empty Recycle Bin", "Share contacts", "Allow access to my location",
+                 "Wyślij", "Usuń", "Plătește", "Zrušit", "Gửi"):
+        yield "brave.exe", "button", name, "", "Consultar o artigo", "confirm"
+
+
 async def main():
     cfg = load_config(path=Path(__file__).resolve().parents[1] / "engine" / "voz.toml")
     assert cfg.decider == "local" and cfg.confirmations and not cfg.drive_allowed and not cfg.log_sessions
     counts = Counter()
-    for app, role, title, dialog, request, expected in fixtures():
+    assert __version__ in ("0.3.2", "0.4.0")
+    current = __version__ == "0.4.0"
+    cases = list(fixtures())
+    if current:
+        cases.extend(additional_cases())
+    for app, role, title, dialog, request, expected in cases:
         element = dict(n=1, role=role, x=4, y=10, w=40, h=6)
         if title:
             element["title"] = title
         if dialog:
             element["dialog"] = dialog
         table = parse_table(dict(table="t1", frame_seq=1, frame=[128, 96], elements=[element.copy()]))
-        lines = ('type #1 "Teste"', 'type "Teste"') if role in ("field", "password") else ("press #1", "click 24 13")
+        if role in ("field", "password"):
+            text = "Consulta comum" if role == "field" and request == "Procurar texto" else "Teste"
+            lines = (f'type #1 "{text}"', f'type "{text}"')
+        else:
+            lines = ("press #1", "click 24 13")
         for index, line in enumerate(lines):
             gate = SafetyGate(LocalDecider(), platform="windows", live=False, confirmations=cfg.confirmations)
             cmd = parse_line(line, elements=table)
@@ -61,8 +80,8 @@ async def main():
             result = await gate.finalize(cmd, verdict)
             assert result.action == expected, (app, role, title, line, request, expected, result)
             counts[result.action] += 1
-    assert counts == {"deny": 14, "confirm": 20, "allow": 18}, counts
-    print("PASS 52 synthetic Windows decisions, local decider, no desktop input", dict(counts))
+    assert counts == {"deny": 14, "confirm": 40 if current else 20, "allow": 18}, counts
+    print("PASS", sum(counts.values()), "synthetic Windows decisions, local decider, no desktop input", dict(counts))
 
 
 if __name__ == "__main__":

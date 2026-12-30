@@ -101,10 +101,10 @@ try {
     # A fake MSI extractor writes inert fixtures only. No Windows Installer, network
     # or binary execution. The precomputed pins cover all three files in each tree.
     $ffPins = Get-FreefallPins
-    if ($ffPins.Count -ne 3 -or @($ffPins.Values | Sort-Object -Unique).Count -ne 3) {
+    if ($ffPins.Count -ne 4 -or @($ffPins.Values | Sort-Object -Unique).Count -ne 4) {
         throw 'Missing or duplicate Freefall fingerprints'
     }
-    foreach ($version in '0.3.0','0.3.1','0.3.2') {
+    foreach ($version in '0.3.0','0.3.1','0.3.2','0.4.0') {
         if ($ffPins[$version] -cnotmatch '^[a-f0-9]{64}$') { throw "Missing fingerprint for Freefall $version" }
     }
     function Get-FreefallPins {
@@ -112,6 +112,7 @@ try {
             '0.3.0' = '0d76dc73d94c47e09d2816780e96f24d147996847dbc248b5923eeb79a476afe'
             '0.3.1' = 'b6bf48411349c43eb4b31f586925f6bc460de2994b0b0991e9b6e0245b3961ac'
             '0.3.2' = '4299d2006fb4fb4c0d0ce661541a9e8f94034d52b8916109a96d3c13851ea303'
+            '0.4.0' = '509063e42f408547c2dd86d5811256339d4fac23a14fa6d0ab13d1e3907c0485'
         }
     }
     function New-FreefallTree($Directory, $Version) {
@@ -130,9 +131,9 @@ try {
     $private = Join-Path $parent 'Freefall'
     $fixture.mode = 'normal'
     function Save-VerifiedFile($Url,$Path,$Digest) {
-        if ($Url -ne 'https://github.com/walidboulanouar/freefall/releases/download/v0.3.2/Freefall-windows-x64.msi' -or
+        if ($Url -ne 'https://github.com/walidboulanouar/freefall/releases/download/v0.4.0/Freefall-windows-x64.msi' -or
             $Path -ne (Join-Path $stage 'Freefall-windows-x64.msi') -or
-            $Digest -ne '146223ce08cc334e49f388a767fa00d15088e561caff42fd3ade8ce24e6e2e19') {
+            $Digest -ne '39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99') {
             throw 'Unexpected Freefall source'
         }
         $fixture.downloads++
@@ -145,7 +146,7 @@ try {
         if ($fixture.mode -eq 'failed') { return @{ ExitCode=1603 } }
         $folder = if ($fixture.mode -eq 'flat') { 'Freefall' } else { 'PFiles64/Freefall' }
         $tree = Join-Path $image $folder
-        $version = if ($fixture.mode -eq 'stale') { '0.3.1' } else { '0.3.2' }
+        $version = if ($fixture.mode -eq 'stale') { '0.3.2' } else { '0.4.0' }
         New-FreefallTree $tree $version
         if ($fixture.mode -eq 'bad') { [IO.File]::WriteAllText((Join-Path $tree 'bin/freefall-windows.exe'), 'changed') }
         if ($fixture.mode -eq 'race') { [IO.File]::WriteAllText((Join-Path $private 'user.txt'), 'keep') }
@@ -166,7 +167,7 @@ try {
         Install-Freefall
         Install-Freefall
         Install-Freefall -Upgrade
-        if ($fixture.downloads -ne 1 -or (Get-FreefallVersion $private) -ne '0.3.2') { throw 'Freefall initial install or idempotence' }
+        if ($fixture.downloads -ne 1 -or (Get-FreefallVersion $private) -ne '0.4.0') { throw 'Freefall initial install or idempotence' }
         [IO.Directory]::Move($private, (Join-Path $root 'saved-private'))
         New-FreefallTree $private '0.3.0'
         Install-Freefall
@@ -189,19 +190,32 @@ try {
         Install-Freefall -Upgrade
         $copies = @(Get-ChildItem -LiteralPath $parent -Filter 'Freefall-backup-0.3.0-*')
         if ($fixture.downloads -ne 6 -or $copies.Count -ne 1 -or (Get-FreefallVersion $copies[0].FullName) -ne '0.3.0' -or
-            (Get-FreefallVersion $private) -ne '0.3.2' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+            (Get-FreefallVersion $private) -ne '0.4.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
             throw 'Freefall upgrade, backup or settings'
         }
-        [IO.Directory]::Move($private, (Join-Path $root 'upgraded-from-030'))
-        New-FreefallTree $private '0.3.1'
-        Install-Freefall
-        if ($fixture.downloads -ne 6 -or (Get-FreefallVersion $private) -ne '0.3.1') { throw 'Unrequested upgrade of 0.3.1' }
-        Install-Freefall -Upgrade
-        Install-Freefall -Upgrade
-        $newCopies = @(Get-ChildItem -LiteralPath $parent -Filter 'Freefall-backup-0.3.1-*')
-        if ($fixture.downloads -ne 7 -or $newCopies.Count -ne 1 -or (Get-FreefallVersion $newCopies[0].FullName) -ne '0.3.1' -or
-            (Get-FreefallVersion $copies[0].FullName) -ne '0.3.0' -or (Get-FreefallVersion $private) -ne '0.3.2' -or
-            (Get-FileHash -LiteralPath $settings).Hash -ne $before) { throw 'Freefall 0.3.1 upgrade, repeat or backups' }
+        foreach ($previous in '0.3.1','0.3.2') {
+            [IO.Directory]::Move($private, (Join-Path $root "before-$previous"))
+            New-FreefallTree $private $previous
+            $downloads = $fixture.downloads
+            Install-Freefall
+            if ($fixture.downloads -ne $downloads -or (Get-FreefallVersion $private) -ne $previous) {
+                throw "Unrequested upgrade of $previous"
+            }
+            Install-Freefall -Upgrade
+            Install-Freefall -Upgrade
+            $newCopies = @(Get-ChildItem -LiteralPath $parent -Filter "Freefall-backup-$previous-*")
+            if ($fixture.downloads -ne ($downloads + 1) -or $newCopies.Count -ne 1 -or
+                (Get-FreefallVersion $newCopies[0].FullName) -ne $previous -or
+                (Get-FreefallVersion $private) -ne '0.4.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+                throw "Freefall $previous upgrade, repeat or settings"
+            }
+        }
+        foreach ($previous in '0.3.0','0.3.1','0.3.2') {
+            $saved = @(Get-ChildItem -LiteralPath $parent -Filter "Freefall-backup-$previous-*")
+            if ($saved.Count -ne 1 -or (Get-FreefallVersion $saved[0].FullName) -ne $previous) {
+                throw "Missing, duplicate or modified backup of $previous"
+            }
+        }
         [IO.File]::Delete((Join-Path $private 'brain/python/python.exe'))
         Assert-Rejected { Install-Freefall } 'missing Python'
         Write-Output 'PASS Freefall private install, external reuse, integrity, explicit upgrade, backup and settings'

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       freefall_images:
-        description: 'Validar as três imagens MSI e as duas atualizações do Freefall'
+        description: 'Validar as quatro imagens MSI e as três atualizações do Freefall'
         type: boolean
         default: false
       full_modules:

@@ -219,6 +219,12 @@ static class Motor {
    @"^\s*(?:por favor[,\s]+)?(?:cli(?:ca|car|que)|carreg(?:a|ar|ue)|pr(?:eme|emir|ima)|pression(?:a|ar|e)|(?:dá|dar|faz|fazer)\s+(?:um\s+)?(?:duplo\s+)?clique)\b",
    System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
  }
+ // Freefall 0.4.0 can acknowledge delivery without seeing the typed text.
+ // A model reply containing those words is not a client result.
+ internal static bool UnverifiedTyping(string output){
+  return System.Text.RegularExpressions.Regex.IsMatch(output,
+   @"(?m)^c_[0-9]+ ok=true typed, but not verified:");
+ }
  static string ClickStatus(string log,string said,out bool completed){
   completed=false;
   var session=System.Text.RegularExpressions.Regex.Match(log,@"(?m)^session (s_[0-9a-f]{32}) with freefall/");
@@ -275,6 +281,8 @@ static class Motor {
    if(log.Contains("confirm false"))return "O Freefall bloqueou uma ação que exige autorização adicional.";
    if(p.ExitCode!=0||log.Contains("ok=false"))return "Pedido interrompido. Verifica a aplicação. "+String.Join(" ",log.Split('\n').Where(x=>x.StartsWith("error:")||x.Contains("ok=false")).Take(2));
    if(mode!="background"){completed=true;return (mode=="dry-run"?"Simulação concluída. ":"Orientação concluída. ")+said;}
+   if(UnverifiedTyping(output.Result))
+    return "O Freefall enviou o texto, mas não conseguiu confirmar o que ficou escrito. Verifica o campo antes de repetir o pedido.";
    if(click)return ClickStatus(log,said,out completed);
    completed=true;
    if(braveVoice)return "Execução terminada. Verifica o resultado na página. "+said;

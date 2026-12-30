@@ -18,6 +18,10 @@ function Test-Bridge([string]$Path, [string]$Version) {
         & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'freefall_safety.py')
         if ($LASTEXITCODE -ne 0) { throw 'Freefall safety regression' }
     }
+    if ($Version -eq '0.4.0') {
+        & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'freefall_navigation.py')
+        if ($LASTEXITCODE -ne 0) { throw 'Freefall delayed button or stop regression' }
+    }
 }
 
 $previousTls = [Net.ServicePointManager]::SecurityProtocol

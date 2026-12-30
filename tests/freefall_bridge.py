@@ -16,6 +16,7 @@ from freefall.brain import RunResult
 from freefall.clock import SessionClock
 from freefall.commands import parse_line
 from freefall.config import Config, load_config
+from freefall.elements import parse_table
 from freefall.providers import chatgpt, get_provider
 from freefall.server import Hub, _start_windows_control
 from freefall.server.dispatch import WireSink
@@ -134,7 +135,7 @@ async def check_provider(bridge):
     print("PASS Codex defaults for voice and planning, explicit control and privacy flags")
 
 
-async def check_clicks(bridge, targets, click, *, count=3):
+async def check_clicks(bridge, targets, click, *, count=3, by_element=False):
     assert count > 0 and len(targets) == count + 1
     session = NS(clock=SessionClock(), owner=True, local=False, mode="background",
                  id="s_" + "a" * 32, tasks={}, acted=[], action_times=[])
@@ -147,6 +148,8 @@ async def check_clicks(bridge, targets, click, *, count=3):
 
     async def request(cmd_id, event, timeout, cmds):
         assert event == "computer.commands" and len(cmds) == 1
+        if by_element:
+            assert cmds[0]["element"] == {"table": f"buttons{session.current}", "n": 1}
         pos = cmds[0]["target"]
         received.append((pos["x"], pos["y"]))
         await click(*received[-1])
@@ -165,7 +168,13 @@ async def check_clicks(bridge, targets, click, *, count=3):
             session.ring = NS(newest=lambda: frame)
             for denied in (f"double {x} {y}", f"click {x} {y} x2", 'type "texto"'):
                 assert (await sink.execute(parse_line(denied), frame)).error
-            cmd = parse_line(f"click {x} {y}")
+            point = parse_line(f"click {x} {y}")
+            cmd = point
+            if by_element:
+                element = dict(n=1, role="button", title="Teste", x=x-2, y=y-2, w=4, h=4)
+                table = parse_table(dict(table=f"buttons{i}", frame_seq=i, frame=[800, 600], elements=[element]))
+                cmd = parse_line("press #1", elements=table)
+                assert cmd.verb == "el_press"
             if i == count + 1:
                 sink.stopping = lambda: True
                 assert (await sink.execute(cmd, frame)).error
@@ -173,6 +182,9 @@ async def check_clicks(bridge, targets, click, *, count=3):
             first, duplicate = await asyncio.gather(sink.execute(cmd, frame), sink.execute(cmd, frame))
             assert duplicate.error and bool(first.error) == (i == count)
             assert (await sink.execute(cmd, frame)).error
+            if by_element:
+                # Losing an element acknowledgement must not cause a second coordinate click.
+                assert (await sink.execute(point, frame)).error
     assert received == targets[:count] and len(session.acted) == count - 1
     print("PASS", count, "consecutive requests, concurrent repeats, lost acknowledgement and stop")
 
@@ -239,7 +251,10 @@ async def main():
         bridge = adapter(work)
         await check_provider(bridge)
         await check_control(work)
-        await check_clicks(bridge, [(90, 60), (220, 60), (350, 60), (90, 60)], record_only)
+        targets = [(90, 60), (220, 60), (350, 60), (90, 60)]
+        await check_clicks(bridge, targets, record_only)
+        if __version__ == "0.4.0":
+            await check_clicks(bridge, targets, record_only, by_element=True)
 
 
 if __name__ == "__main__":

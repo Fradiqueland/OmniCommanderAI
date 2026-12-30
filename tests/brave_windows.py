@@ -64,12 +64,13 @@ async def exercise(socket, profile, recognized):
 
     controls = await evaluate(PAGE)
     assert controls and set(controls) == set(COLORS)
-    for label, names in (("known", COLORS), ("synthetic voice", recognized)):
+    for label, names, by_element in (("known", COLORS, False), ("element", COLORS, True),
+                                      ("synthetic voice", recognized, False)):
         if not names:
             raise AssertionError("No matching voice targets")
         await evaluate("window.events = []")
         positions = [tuple(controls[name]) for name in names + ["azul"]]
-        await check_clicks(adapter(profile), positions, click, count=len(names))
+        await check_clicks(adapter(profile), positions, click, count=len(names), by_element=by_element)
         received = await evaluate("window.events")
         assert received == [[name, True] for name in names], (names, received)
         print("PASS Brave", label, "trusted clicks", len(names), "no extra input")

@@ -9,12 +9,19 @@ PS = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershel
 # Inspect the installed Freefall Python processes only. Do not copy tokens or command lines.
 SELECT = r"""
 $ErrorActionPreference='Stop'
-$session=(Get-Process -Id $PID).SessionId
+$session=[Diagnostics.Process]::GetCurrentProcess().SessionId
 $py=$env:FFV_MCP_PY
 $voice=[regex]::Escape($env:FFV_MCP_VOICE)
 $omni=[regex]::Escape($env:FFV_MCP_OMNI)
-$found=foreach($p in Get-CimInstance Win32_Process -Filter 'Name=''python.exe''' -Property ProcessId,SessionId,ExecutablePath,CommandLine){
- if($p.SessionId -ne $session -or $p.ExecutablePath -ne $py){continue}
+# Query local WMI directly, without starting a CIM session or discovering
+# modules on the client's search path. Session and process IDs are integers.
+function Read-LocalRows([string]$scope, [string]$query) {
+ $searcher=[System.Management.ManagementObjectSearcher]::new($scope,$query)
+ try { $searcher.Get() } finally { $searcher.Dispose() }
+}
+$processes=Read-LocalRows 'root\cimv2' ('SELECT ProcessId,ExecutablePath,CommandLine FROM Win32_Process WHERE Name=''python.exe'' AND SessionId='+[uint32]$session)
+$found=foreach($p in $processes){
+ if($p.ExecutablePath -ne $py){continue}
  $cmd=$p.CommandLine
  if($cmd -match ('(?i)\s\x22?(?:'+$voice+'|'+$omni+')\x22?\s+(\d+)\s*$')){
   $port=[int]$Matches[1];$kind='voz'
@@ -27,8 +34,10 @@ $found=foreach($p in Get-CimInstance Win32_Process -Filter 'Name=''python.exe'''
  $ep=Join-Path $env:USERPROFILE ('.freefall\control-'+$port+'.json')
  if(!(Test-Path -LiteralPath $ep)){continue}
  $ctl=[int]((Get-Content -LiteralPath $ep -Raw|ConvertFrom-Json).port)
- $sockets=Get-NetTCPConnection -OwningProcess $p.ProcessId -LocalAddress 127.0.0.1 -ErrorAction SilentlyContinue
- if(($sockets|Where-Object {$_.LocalPort -eq $ctl -and $_.State -eq 'Listen'}) -and ($sockets|Where-Object {$_.LocalPort -eq $port -and $_.State -eq 'Established'})){
+ $sockets=Read-LocalRows 'root\StandardCimv2' ('SELECT LocalPort,State FROM MSFT_NetTCPConnection WHERE LocalAddress=''127.0.0.1'' AND OwningProcess='+[uint32]$p.ProcessId)
+ $listener=$sockets|Where-Object {$_.LocalPort -eq $ctl -and $_.State -eq [int][Net.NetworkInformation.TcpState]::Listen}
+ $client=$sockets|Where-Object {$_.LocalPort -eq $port -and $_.State -eq [int][Net.NetworkInformation.TcpState]::Established}
+ if($listener -and $client){
   [pscustomobject]@{kind=$kind;port=$port;control=$ctl}
  }
 }

@@ -67,16 +67,6 @@ def exercise(work):
             codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", exc.stderr)
             print("Discovery failure", exc.returncode, "error types", codes[:3], flush=True)
             raise
-        except subprocess.TimeoutExpired:
-            for stage, body in [("PowerShell", "1"), ("CIM", "Get-CimInstance Win32_Process -Filter 'Name=''python.exe''' | Measure-Object"),
-                                ("TCP", "Get-NetTCPConnection -OwningProcess $PID -ErrorAction SilentlyContinue")]:
-                try:
-                    probe = run(args[0][:-1] + [body], **dict(kwargs, check=False, timeout=8))
-                    print("Discovery stage", stage, probe.returncode, flush=True)
-                except subprocess.TimeoutExpired:
-                    print("Discovery timeout", stage, flush=True)
-                    break
-            raise
         if response.returncode or not response.stdout.strip().startswith(b"["):
             # Never log a command line, paths, environment variables or the control file.
             codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", response.stderr)

@@ -58,6 +58,11 @@ def exercise(work):
              "ProgramData", "PATH", "PATHEXT", "TEMP", "TMP", "RUNNER_ENVIRONMENT")
     env = {key: os.environ[key] for key in allow if key in os.environ}
     env.update(HOME=str(work), USERPROFILE=str(work), LOCALAPPDATA=str(work), APPDATA=str(work))
+    # Only use disposable runner OS fields to distinguish unavailable Windows
+    # services from an incomplete stdio environment. Do not print the values.
+    os_keys = ("COMPUTERNAME", "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "OS", "NUMBER_OF_PROCESSORS",
+               "ALLUSERSPROFILE", "USERDOMAIN", "USERNAME", "PUBLIC", "CommonProgramFiles")
+    fields = {key: os.environ[key] for key in os_keys if key in os.environ}
     run = subprocess.run
 
     def diagnostics(*args, **kwargs):
@@ -66,6 +71,21 @@ def exercise(work):
         except subprocess.CalledProcessError as exc:
             codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", exc.stderr)
             print("Discovery failure", exc.returncode, "error types", codes[:3], flush=True)
+            raise
+        except subprocess.TimeoutExpired:
+            from concurrent.futures import ThreadPoolExecutor
+
+            def check(keys):
+                options = dict(kwargs, timeout=10, check=False, env={
+                    **kwargs["env"], **{key: fields[key] for key in keys if key in fields}})
+                try:
+                    return run(*args, **options).returncode
+                except subprocess.TimeoutExpired:
+                    return "timeout"
+            groups = [os_keys[:5], os_keys[5:], os_keys, ("COMPUTERNAME",), ("USERNAME", "USERDOMAIN")]
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                for index, result in enumerate(pool.map(check, groups)):
+                    print("Discovery diagnostic", index, result, flush=True)
             raise
         if response.returncode or not response.stdout.strip().startswith(b"["):
             # Never log a command line, paths, environment variables or the control file.

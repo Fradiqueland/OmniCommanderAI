@@ -9,6 +9,7 @@ PS = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershel
 # Inspect the installed Freefall Python processes only. Do not copy tokens or command lines.
 SELECT = r"""
 $ErrorActionPreference='Stop'
+if(!$env:COMPUTERNAME){$env:COMPUTERNAME=[Environment]::MachineName}
 $session=[Diagnostics.Process]::GetCurrentProcess().SessionId
 $py=$env:FFV_MCP_PY
 $voice=[regex]::Escape($env:FFV_MCP_VOICE)
@@ -59,6 +60,7 @@ def active():
     env = dict(os.environ, FFV_MCP_PY=sys.executable, FFV_MCP_OMNI=str(ROOT / "ligacao.py"),
                FFV_MCP_VOICE=str(Path(os.environ["LOCALAPPDATA"]) / "FreefallVoz" / "ligacao.py"))
     env["PSModulePath"] = str(PS.parent / "Modules")
+    env.setdefault("SystemDrive", PS.drive)
     try:
         # The parent's stdin carries MCP requests and must never enter the discovery process.
         result = subprocess.run([str(PS), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", SELECT],

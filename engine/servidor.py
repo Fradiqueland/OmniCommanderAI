@@ -1,83 +1,119 @@
 """Freefall MCP over stdio. Route only to a running Freefall client, never to desktop fallback."""
-import asyncio, json, os, subprocess, sys
+import asyncio
+import json
+import os
 from pathlib import Path
+import re
+import socket
+import sys
+
 from freefall.mcp import Bridge, build
 from freefall.server import socket_path
 
 ROOT = Path(__file__).resolve().parent
-PS = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-# Inspect the installed Freefall Python processes only. Do not copy tokens or command lines.
-SELECT = r"""
-$ErrorActionPreference='Stop'
-if(!$env:COMPUTERNAME){$env:COMPUTERNAME=[Environment]::MachineName}
-$session=[Diagnostics.Process]::GetCurrentProcess().SessionId
-$py=$env:FFV_MCP_PY
-$voice=[regex]::Escape($env:FFV_MCP_VOICE)
-$omni=[regex]::Escape($env:FFV_MCP_OMNI)
-# Query local WMI directly, without starting a CIM session or discovering
-# modules on the client's search path. Session and process IDs are integers.
-function Read-LocalRows([string]$scope, [string]$query) {
- $searcher=[System.Management.ManagementObjectSearcher]::new($scope,$query)
- try { $searcher.Get() } finally { $searcher.Dispose() }
-}
-$processes=Read-LocalRows 'root\cimv2' ('SELECT ProcessId,ExecutablePath,CommandLine FROM Win32_Process WHERE Name=''python.exe'' AND SessionId='+[uint32]$session)
-$found=foreach($p in $processes){
- if($p.ExecutablePath -ne $py){continue}
- $cmd=$p.CommandLine
- if($cmd -match ('(?i)\s\x22?(?:'+$voice+'|'+$omni+')\x22?\s+(\d+)\s*$')){
-  $port=[int]$Matches[1];$kind='voz'
- }elseif($cmd -match '(?i)\s-m\s+freefall\.cli\s+serve(?:\s|$)'){
-  $port=8765
-  if($cmd -match '--port[= ]+(\d+)'){$port=[int]$Matches[1]}
-  $kind='freefall'
- }else{continue}
- if($port -lt 1 -or $port -gt 65535){continue}
- $ep=Join-Path $env:USERPROFILE ('.freefall\control-'+$port+'.json')
- if(!(Test-Path -LiteralPath $ep)){continue}
- $ctl=[int]((Get-Content -LiteralPath $ep -Raw|ConvertFrom-Json).port)
- $sockets=Read-LocalRows 'root\StandardCimv2' ('SELECT LocalPort,State FROM MSFT_NetTCPConnection WHERE LocalAddress=''127.0.0.1'' AND OwningProcess='+[uint32]$p.ProcessId)
- $listener=$sockets|Where-Object {$_.LocalPort -eq $ctl -and $_.State -eq [int][Net.NetworkInformation.TcpState]::Listen}
- $client=$sockets|Where-Object {$_.LocalPort -eq $port -and $_.State -eq [int][Net.NetworkInformation.TcpState]::Established}
- if($listener -and $client){
-  [pscustomobject]@{kind=$kind;port=$port;control=$ctl}
- }
-}
-ConvertTo-Json -Compress -InputObject @($found | Where-Object { $null -ne $_ })
-"""
-def active():
-    # Without a control file even a running process cannot accept an MCP
-    # request. Avoid starting PowerShell or creating a directory in this case.
-    try:
-        with os.scandir(Path.home() / ".freefall") as entries:
-            if not any(e.name.lower().startswith("control-") and e.name.lower().endswith(".json")
-                       for e in entries):
-                return None
-    except FileNotFoundError:
-        return None
-    except OSError:
-        raise ValueError("Não foi possível consultar os pontos de ligação do Freefall.") from None
 
-    env = dict(os.environ, FFV_MCP_PY=sys.executable, FFV_MCP_OMNI=str(ROOT / "ligacao.py"),
-               FFV_MCP_VOICE=str(Path(os.environ["LOCALAPPDATA"]) / "FreefallVoz" / "ligacao.py"))
-    env["PSModulePath"] = str(PS.parent / "Modules")
-    env.setdefault("SystemDrive", PS.drive)
+
+def _loopback():
+    """Return listener and established (port, PID) pairs on IPv4 loopback only."""
+    import ctypes as ct
+    from ctypes.wintypes import DWORD, BOOL
+
+    # IP Helper, TCP_TABLE_OWNER_PID_ALL. Each MIB_TCPROW_OWNER_PID consists
+    # of six DWORDs. The addresses and low 16 bits of the ports are network order.
+    table = ct.WinDLL("iphlpapi").GetExtendedTcpTable
+    table.argtypes = [ct.c_void_p, ct.POINTER(DWORD), BOOL, DWORD, ct.c_int, DWORD]
+    table.restype = DWORD
+    size = DWORD(0)
+    buffer = None
+    for _ in range(4):
+        error = table(buffer, ct.byref(size), False, socket.AF_INET, 5, 0)
+        if error == 0 and buffer is not None:
+            break
+        if error != 122 or not 4 <= size.value <= 32 * 1024 * 1024:  # ERROR_INSUFFICIENT_BUFFER
+            raise OSError
+        buffer = ct.create_string_buffer(size.value)
+    else:
+        raise OSError
+    count = DWORD.from_buffer(buffer).value
+    if 4 + 24 * count > len(buffer):
+        raise OSError
+    local = int.from_bytes(socket.inet_aton("127.0.0.1"), "little")
+    listening, connected = set(), set()
+    for state, address, port, remote, _, pid in ((DWORD * 6) * count).from_buffer(buffer, 4):
+        if address == local and pid:
+            if state == 2:  # MIB_TCP_STATE_LISTEN
+                listening.add((socket.ntohs(port & 0xffff), pid))
+            elif state == 5 and remote == local:  # MIB_TCP_STATE_ESTAB
+                connected.add((socket.ntohs(port & 0xffff), pid))
+    return listening, connected
+
+
+def _kind(pid, port):
+    # All supported Freefall MSI images include CPython's local WMI helper.
+    # Ask only for an already matched socket owner in this Windows session.
+    import ctypes as ct
+    from ctypes.wintypes import DWORD
+    import _wmi
+
+    session = DWORD()
+    if not ct.windll.kernel32.ProcessIdToSessionId(os.getpid(), ct.byref(session)):
+        raise OSError
+    info = _wmi.exec_query(
+        f"SELECT ExecutablePath,CommandLine FROM Win32_Process WHERE ProcessId={pid} "
+        f"AND SessionId={session.value} AND Name='python.exe'")
+    fields = dict(item.split("=", 1) for item in info.split("\0") if "=" in item)
+    if os.path.normcase(fields.get("ExecutablePath", "")) != os.path.normcase(sys.executable):
+        return None
+    cmd = fields.get("CommandLine", "")
+    voice = Path(os.environ["LOCALAPPDATA"]) / "FreefallVoz" / "ligacao.py"
+    if any(re.search(r'\s"?' + re.escape(str(path)) + r'"?\s+' + str(port) + r'\s*\Z', cmd, re.I)
+           for path in (voice, ROOT / "ligacao.py")):
+        return "voz"
+    if re.search(r"\s-m\s+freefall\.cli\s+serve(?:\s|$)", cmd, re.I):
+        match = re.search(r"\s--port[= ]+(\d+)(?:\s|$)", cmd)
+        if port == (int(match[1]) if match else 8765):
+            return "freefall"
+    return None
+
+
+def _candidates():
+    directory = Path.home() / ".freefall"
     try:
-        # The parent's stdin carries MCP requests and must never enter the discovery process.
-        result = subprocess.run([str(PS), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", SELECT],
-                                env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=12,
-                                check=True, creationflags=subprocess.CREATE_NO_WINDOW)
-        rows = json.loads(result.stdout)
-        if not isinstance(rows, list) or any(
-                not isinstance(r, dict) or r.get("kind") not in ("voz", "freefall")
-                or any(type(r.get(k)) is not int or not 1 <= r[k] <= 65535 for k in ("port", "control"))
-                for r in rows):
-            raise ValueError
-    except subprocess.TimeoutExpired:
-        raise ValueError("O Windows demorou demasiado a verificar a sessão do Freefall.") from None
-    except (OSError, subprocess.SubprocessError, ValueError):
+        with os.scandir(directory) as entries:
+            files = [(int(m[1]), Path(e.path)) for e in entries
+                     if (m := re.fullmatch(r"control-([1-9][0-9]{0,4})\.json", e.name, re.I))
+                     and int(m[1]) <= 65535 and e.is_file(follow_symlinks=False)]
+    except FileNotFoundError:
+        return
+    if not files:
+        return
+    listening, connected = _loopback()
+    for port, path in files:
+        owners = {pid for local, pid in connected if local == port}
+        if not owners:
+            continue
+        try:
+            with path.open("rb") as handle:
+                endpoint = json.loads(handle.read(4097))
+        except FileNotFoundError:
+            continue
+        control = endpoint.get("port") if isinstance(endpoint, dict) else None
+        if type(control) is not int or not 1 <= control <= 65535:
+            continue
+        for pid in owners:
+            if (control, pid) in listening and (kind := _kind(pid, port)):
+                yield dict(kind=kind, port=port, control=control)
+
+
+def active():
+    try:
+        rows = list(_candidates())
+    except (ImportError, OSError, ValueError, KeyError):
         raise ValueError("Não foi possível verificar a sessão local do Freefall.") from None
-    if len(rows)>1: raise ValueError("Há várias sessões do Freefall. Mantém apenas a pretendida.")
+    if len(rows) > 1:
+        raise ValueError("Há várias sessões do Freefall. Mantém apenas a pretendida.")
     return rows[0] if rows else None
+
 
 class PrivateBridge(Bridge):
     async def call(self,op,**args):

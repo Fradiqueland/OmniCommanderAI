@@ -4,7 +4,6 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
-import re
 import runpy
 import shutil
 import socket
@@ -58,67 +57,33 @@ def exercise(work):
              "ProgramData", "PATH", "PATHEXT", "TEMP", "TMP", "RUNNER_ENVIRONMENT")
     env = {key: os.environ[key] for key in allow if key in os.environ}
     env.update(HOME=str(work), USERPROFILE=str(work), LOCALAPPDATA=str(work), APPDATA=str(work))
-    # Only use disposable runner OS fields to distinguish unavailable Windows
-    # services from an incomplete stdio environment. Do not print the values.
-    os_keys = ("COMPUTERNAME", "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "OS", "NUMBER_OF_PROCESSORS",
-               "ALLUSERSPROFILE", "USERDOMAIN", "USERNAME", "PUBLIC", "CommonProgramFiles")
-    fields = {key: os.environ[key] for key in os_keys if key in os.environ}
-    run = subprocess.run
-
-    def diagnostics(*args, **kwargs):
-        try:
-            response = run(*args, **kwargs)
-        except subprocess.CalledProcessError as exc:
-            codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", exc.stderr)
-            print("Discovery failure", exc.returncode, "error types", codes[:3], flush=True)
-            raise
-        except subprocess.TimeoutExpired:
-            from concurrent.futures import ThreadPoolExecutor
-
-            def check(keys):
-                options = dict(kwargs, timeout=10, check=False, env={
-                    **kwargs["env"], **{key: fields[key] for key in keys if key in fields}})
-                try:
-                    return run(*args, **options).returncode
-                except subprocess.TimeoutExpired:
-                    return "timeout"
-            groups = [os_keys[:5], os_keys[5:], os_keys, ("COMPUTERNAME",), ("USERNAME", "USERDOMAIN")]
-            with ThreadPoolExecutor(max_workers=5) as pool:
-                for index, result in enumerate(pool.map(check, groups)):
-                    print("Discovery diagnostic", index, result, flush=True)
-            raise
-        if response.returncode or not response.stdout.strip().startswith(b"["):
-            # Never log a command line, paths, environment variables or the control file.
-            codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", response.stderr)
-            print("Discovery subprocess", response.returncode, "output bytes", len(response.stdout),
-                  "error bytes", len(response.stderr), "error types", codes[:3], flush=True)
-        return response
-
     with patch.dict(os.environ, env, clear=True):
         assert Path.home() == work
         app = runpy.run_path(str(server))
         bridge = app["PrivateBridge"]()
-        with patch.object(subprocess, "run", diagnostics):
-            assert asyncio.run(app["freefall_status"]()) == {
-                "mcp": "stdio", "connected": False, "client": None, "desktop_fallback": False}
-            assert not (work / ".freefall").exists()
-            from freefall.server import socket_path
-            stale = socket_path(65534)
-            stale.write_text("{}", encoding="utf-8")
-            assert app["active"]() is None
-            stale.unlink()
-            print("PASS Windows Freefall discovery without a client and with a stale file", flush=True)
-            with connected(script) as live:
-                assert app["active"]() == live
-                with connected(script):
-                    try:
-                        app["active"]()
-                    except ValueError as exc:
-                        assert "várias sessões" in str(exc)
-                    else:
-                        raise AssertionError("Ambiguous clients must be rejected")
-                assert asyncio.run(bridge.call("tasks")) == [{"id": "fixture"}]
-            assert asyncio.run(bridge.call("tasks")) == []
+        assert asyncio.run(app["freefall_status"]()) == {
+            "mcp": "stdio", "connected": False, "client": None, "desktop_fallback": False}
+        assert not (work / ".freefall").exists()
+        from freefall.server import socket_path
+        stale = socket_path(65534)
+        stale.write_text("{}", encoding="utf-8")
+        assert list(app["_candidates"]()) == []
+        assert app["active"]() is None
+        stale.unlink()
+        print("PASS Windows Freefall discovery without a client and with a stale file", flush=True)
+        with connected(script) as live:
+            rows = list(app["_candidates"]())
+            assert rows == [live], "Missing or extra Windows fixture"
+            assert app["active"]() == live
+            with connected(script):
+                try:
+                    app["active"]()
+                except ValueError as exc:
+                    assert "várias sessões" in str(exc)
+                else:
+                    raise AssertionError("Ambiguous clients must be rejected")
+            assert asyncio.run(bridge.call("tasks")) == [{"id": "fixture"}]
+        assert asyncio.run(bridge.call("tasks")) == []
     print("PASS Windows Freefall active client, ambiguous clients, loopback request and disconnection")
 
 

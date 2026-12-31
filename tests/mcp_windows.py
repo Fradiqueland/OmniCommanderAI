@@ -76,6 +76,7 @@ def exercise(node):
         return "\n".join(item.get("text", "") for item in result["content"])
 
     assert not json.loads(content(local))["workspace"]
+    assert not status.get("isError"), "Freefall status unavailable without a client"
     assert json.loads(content(status)) == {"mcp": "stdio", "connected": False, "client": None, "desktop_fallback": False}
     assert not write.get("isError") and not read.get("isError")
     assert "Olá, ação!" in content(read) and target.read_text(encoding="utf-8").strip() == "Olá, ação!"

@@ -13,10 +13,10 @@ $session=(Get-Process -Id $PID).SessionId
 $py=$env:FFV_MCP_PY
 $voice=[regex]::Escape($env:FFV_MCP_VOICE)
 $omni=[regex]::Escape($env:FFV_MCP_OMNI)
-$found=foreach($p in Get-CimInstance Win32_Process -Filter "Name='python.exe'"){
+$found=foreach($p in Get-CimInstance Win32_Process -Filter 'Name=''python.exe''' -Property ProcessId,SessionId,ExecutablePath,CommandLine){
  if($p.SessionId -ne $session -or $p.ExecutablePath -ne $py){continue}
  $cmd=$p.CommandLine
- if($cmd -match ('(?i)\s"?(?:'+$voice+'|'+$omni+')"?\s+(\d+)\s*$')){
+ if($cmd -match ('(?i)\s\x22?(?:'+$voice+'|'+$omni+')\x22?\s+(\d+)\s*$')){
   $port=[int]$Matches[1];$kind='voz'
  }elseif($cmd -match '(?i)\s-m\s+freefall\.cli\s+serve(?:\s|$)'){
   $port=8765
@@ -32,14 +32,39 @@ $found=foreach($p in Get-CimInstance Win32_Process -Filter "Name='python.exe'"){
   [pscustomobject]@{kind=$kind;port=$port;control=$ctl}
  }
 }
-ConvertTo-Json -Compress -InputObject @($found)
+ConvertTo-Json -Compress -InputObject @($found | Where-Object { $null -ne $_ })
 """
 def active():
-    env=dict(os.environ,FFV_MCP_PY=sys.executable,FFV_MCP_VOICE=str(Path(os.environ["LOCALAPPDATA"])/"FreefallVoz"/"ligacao.py"),FFV_MCP_OMNI=str(ROOT/"ligacao.py"))
-    result=subprocess.run([str(PS),"-NoLogo","-NoProfile","-NonInteractive","-Command",SELECT],
-        env=env,capture_output=True,timeout=12,creationflags=subprocess.CREATE_NO_WINDOW)
-    if result.returncode: raise ValueError("Não foi possível verificar a sessão local do Freefall.")
-    rows=json.loads(result.stdout)
+    # Without a control file even a running process cannot accept an MCP
+    # request. Avoid starting PowerShell or creating a directory in this case.
+    try:
+        with os.scandir(Path.home() / ".freefall") as entries:
+            if not any(e.name.lower().startswith("control-") and e.name.lower().endswith(".json")
+                       for e in entries):
+                return None
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise ValueError("Não foi possível consultar os pontos de ligação do Freefall.") from None
+
+    env = dict(os.environ, FFV_MCP_PY=sys.executable, FFV_MCP_OMNI=str(ROOT / "ligacao.py"),
+               FFV_MCP_VOICE=str(Path(os.environ["LOCALAPPDATA"]) / "FreefallVoz" / "ligacao.py"))
+    env["PSModulePath"] = str(PS.parent / "Modules")
+    try:
+        # The parent's stdin carries MCP requests and must never enter the discovery process.
+        result = subprocess.run([str(PS), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", SELECT],
+                                env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=12,
+                                check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        rows = json.loads(result.stdout)
+        if not isinstance(rows, list) or any(
+                not isinstance(r, dict) or r.get("kind") not in ("voz", "freefall")
+                or any(type(r.get(k)) is not int or not 1 <= r[k] <= 65535 for k in ("port", "control"))
+                for r in rows):
+            raise ValueError
+    except subprocess.TimeoutExpired:
+        raise ValueError("O Windows demorou demasiado a verificar a sessão do Freefall.") from None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        raise ValueError("Não foi possível verificar a sessão local do Freefall.") from None
     if len(rows)>1: raise ValueError("Há várias sessões do Freefall. Mantém apenas a pretendida.")
     return rows[0] if rows else None
 

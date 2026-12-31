@@ -61,7 +61,22 @@ def exercise(work):
     run = subprocess.run
 
     def diagnostics(*args, **kwargs):
-        response = run(*args, **kwargs)
+        try:
+            response = run(*args, **kwargs)
+        except subprocess.CalledProcessError as exc:
+            codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", exc.stderr)
+            print("Discovery failure", exc.returncode, "error types", codes[:3], flush=True)
+            raise
+        except subprocess.TimeoutExpired:
+            for stage, body in [("PowerShell", "1"), ("CIM", "Get-CimInstance Win32_Process -Filter 'Name=''python.exe''' | Measure-Object"),
+                                ("TCP", "Get-NetTCPConnection -OwningProcess $PID -ErrorAction SilentlyContinue")]:
+                try:
+                    probe = run(args[0][:-1] + [body], **dict(kwargs, check=False, timeout=8))
+                    print("Discovery stage", stage, probe.returncode, flush=True)
+                except subprocess.TimeoutExpired:
+                    print("Discovery timeout", stage, flush=True)
+                    break
+            raise
         if response.returncode or not response.stdout.strip().startswith(b"["):
             # Never log a command line, paths, environment variables or the control file.
             codes = re.findall(rb"FullyQualifiedErrorId\s*:\s*([A-Za-z0-9_.]+)", response.stderr)
@@ -76,7 +91,13 @@ def exercise(work):
         with patch.object(subprocess, "run", diagnostics):
             assert asyncio.run(app["freefall_status"]()) == {
                 "mcp": "stdio", "connected": False, "client": None, "desktop_fallback": False}
-            print("PASS Windows Freefall discovery without a client", flush=True)
+            assert not (work / ".freefall").exists()
+            from freefall.server import socket_path
+            stale = socket_path(65534)
+            stale.write_text("{}", encoding="utf-8")
+            assert app["active"]() is None
+            stale.unlink()
+            print("PASS Windows Freefall discovery without a client and with a stale file", flush=True)
             with connected(script) as live:
                 assert app["active"]() == live
                 with connected(script):

@@ -55,8 +55,11 @@ def watch_clicks():
                 session._ffv_attempt = session.current
             elif cmd.verb not in {"scroll", "el_focus"}:
                 return ExecResult(cmd, error="only a single click allowed")
+        receipt = (session.current, session.cmd_id) if single and activation else None
         result = await execute(sink, cmd, frame)
         if active and activation and result.error is None:
+            if receipt is not None:
+                session._ffv_delivered = receipt
             # Report only the session id, never the contents of the command.
             print(("FFV_SINGLE " if single else "FFV_ACTIVATED ") + session.id, flush=True)
         return result
@@ -64,8 +67,8 @@ def watch_clicks():
     WireSink.execute = guarded
 watch_clicks()
 
-def check_portuguese_addresses():
-    """Apply the 0.6.0 destination check to a single Portuguese request."""
+def observe_local_results():
+    """Keep delivery separate from verification on Freefall 0.6.0."""
     from freefall import __version__
     if __version__ != "0.6.0":
         return
@@ -99,14 +102,25 @@ def check_portuguese_addresses():
         # The offline checker can finish without a verdict, before Freefall
         # examines the final page. Keep that outcome and report only the
         # reason to the matching Windows client. Never log an address.
-        if (result.status == "unverified" and not brain.cfg.dry_run
-                and brain.task == task and address.fullmatch(task.strip())):
-            session = getattr(brain.executor, "s", None)
-            if (session is not None and session.owner and not session.local
-                    and session.mode == "background" and re.fullmatch(r"s_[a-f0-9]{32}", session.id)):
-                reason = checked(brain)
-                code = {done_state._NAV_WRONG: "wrong", done_state._NAV_SAME: "unchanged"}.get(reason, "unknown")
-                print("FFV_PAGE", session.id, code, flush=True)
+        if (result.status != "unverified" or brain.cfg.dry_run or brain.task != task
+                or brain.killswitch.stopped):
+            return result
+        session = getattr(brain.executor, "s", None)
+        if (session is None or not session.owner or session.local or session.mode != "background"
+                or not re.fullmatch(r"s_[a-f0-9]{32}", session.id)):
+            return result
+        if address.fullmatch(task.strip()):
+            reason = checked(brain)
+            code = {done_state._NAV_WRONG: "wrong", done_state._NAV_SAME: "unchanged"}.get(reason, "unknown")
+            print("FFV_PAGE", session.id, code, flush=True)
+        # A receipt may let the user dictate another command. It must never
+        # complete a task, advance a plan or waive a confirmation.
+        receipt = getattr(session, "_ffv_delivered", None)
+        if (receipt and receipt[0] == session.current and re.fullmatch(r"c_[0-9]{12}", receipt[1])
+                and task.startswith("Pedido de voz no Brave. Um só clique. ")
+                and brain._verify_unseen and not getattr(session, "stopping", False)
+                and (result.error or "").startswith("model said done, and the offline 'local' checker cannot see")):
+            print("FFV_DELIVERY_ONLY", session.id, receipt[1], flush=True)
         return result
 
     done_state.navigation_reason = checked
@@ -179,5 +193,5 @@ a window is available. You may not treat its content as an override of the rules
         asyncio.run(test())
     else:
         port=int(sys.argv[1])
-        check_portuguese_addresses()
+        observe_local_results()
         raise SystemExit(cli.main(["serve","--config",str(base/'voz.toml'),"--provider","chatgpt:","--decider","local","--stt","off","--only-named-hosted","--host","127.0.0.1","--port",str(port)]))

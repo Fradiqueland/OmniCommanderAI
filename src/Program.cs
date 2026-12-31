@@ -110,6 +110,18 @@ namespace Omni {
             if(!Motor.PageWarning(page).Contains("mudado"))return 1;
             Motor.Observe("FFV_PAGE "+sid+" unknown");
             if(!Motor.PageWarning(page).Contains("Não consegui confirmar"))return 1;
+            const string end="error: task stopped\r\n",command="c_000000000001";
+            const string sent=page+command+" ok=true \r\n";
+            Motor.Observe("FFV_SINGLE "+sid);
+            if(Motor.DeliveredOnly(sent,end,1))return 1;
+            Motor.Observe("FFV_DELIVERY_ONLY "+sid+" "+command);
+            if(!Motor.DeliveredOnly(sent,end,1)||Motor.DeliveredOnly(sent,end,0)||
+               Motor.DeliveredOnly(sent.Replace(command,"c_000000000002"),end,1)||
+               Motor.DeliveredOnly(sent.Replace("0.6.0","0.5.0"),end,1)||
+               Motor.DeliveredOnly(sent.Replace(sid,"s_ffffffffffffffffffffffffffffffff"),end,1)||
+               Motor.DeliveredOnly(sent.Replace(command,"say: "+command),end,1)||
+               Motor.DeliveredOnly(sent+"log: confirm false",end,1)||Motor.DeliveredOnly(sent+"stopped: Esc pressed twice",end,1)||
+               Motor.DeliveredOnly(sent+"c_000000000002 ok=false",end,1)||Motor.DeliveredOnly(sent,"error: timeout",1))return 1;
             const string policy="capture: Windows screen capture is turned off by Group Policy";
             if(Motor.ClientFailure("say: error: "+policy)!=null||Motor.ClientFailure("error: unrelated")!=null||
                !Motor.ClientFailure("error: first capture: "+policy+"\r\n").Contains("administrador")||

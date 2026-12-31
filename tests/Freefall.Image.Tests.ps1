@@ -55,6 +55,10 @@ try {
         Test-Bridge $target $old
         & $scriptPath -UpdateFreefall
         Test-Bridge $target '0.6.0'
+        if ($old -eq '0.5.0' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+            & (Join-Path $target 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'freefall_client.py')
+            if ($LASTEXITCODE) { throw 'Freefall Windows fixture failed' }
+        }
         & $scriptPath -UpdateFreefall
         $copies = @(Get-ChildItem -LiteralPath $parent -Filter "Freefall-backup-$old-*")
         if ($copies.Count -ne 1 -or (Get-FreefallVersion $copies[0].FullName) -ne $old -or

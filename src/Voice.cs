@@ -372,7 +372,7 @@ partial class Voz : Form {
  }
  async void RunTask(){await ExecuteTask();}
  async Task ExecuteTask(bool listenAgain=false){
-  bool completed=false;
+  bool completed=false,deliveredOnly=false;
   var target=apps.SelectedItem as Target;var task=request.Text.Trim();
   if(target==null||task.Length==0||busy||audio!=null)return;
   if(PlanMode){await RunPlan(target,task,listenAgain);return;}
@@ -396,7 +396,7 @@ partial class Voz : Form {
    log.Text="A executar em "+target.name+". Prime Esc duas vezes para parar.";
    WindowState=FormWindowState.Minimized;
    if(!focusBrave)SetForegroundWindow(target.window);
-   string r=await Task.Run(()=>Motor.Act(target.name,task,()=>!aborted&&!closing&&(focusBrave?ReadyBrave(target):ValidTarget(target)&&(!target.Browser||FrontBrowser(target))),out completed,focusBrave,mode));
+   string r=await Task.Run(()=>Motor.Act(target.name,task,()=>!aborted&&!closing&&(focusBrave?ReadyBrave(target):ValidTarget(target)&&(!target.Browser||FrontBrowser(target))),out completed,out deliveredOnly,focusBrave,mode));
    // Give Brave time to process queued input before the launcher regains focus.
    if(focusBrave&&!aborted&&!closing)await Task.Delay(450);
    if(!IsDisposed)log.Text=aborted?"Interrompido. Verifica as ações já realizadas.":r;
@@ -407,7 +407,7 @@ partial class Voz : Form {
    if(!closing&&!IsDisposed){
     WindowState=FormWindowState.Normal;Activate();
     Track(completed?"Pedido visual processado":"Pedido interrompido ou sem confirmação");
-    if(completed&&listenAgain&&Conversation&&!aborted&&target==apps.SelectedItem&&CanDictate(target)){
+    if((completed||(deliveredOnly&&plan==null))&&listenAgain&&Conversation&&!aborted&&target==apps.SelectedItem&&CanDictate(target)){
      BeginListening(log.Text,true);
     }else State();
    }

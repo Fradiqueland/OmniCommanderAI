@@ -204,7 +204,7 @@ static class Motor {
  static void End(Process p){try{if(p!=null && !p.HasExited)p.Kill();}catch{}}
  public static void Stop(){stopping=true;End(run);End(brain);End(dictation);}
   static readonly object signalLock=new object();
- static string lastActivation,lastSingle,lastPage;
+ static string lastActivation,lastSingle,lastPage,lastDelivery;
  internal static void Observe(string line){
   const string prefix="FFV_ACTIVATED ";
   if(line!=null&&line.StartsWith("FFV_SINGLE ",StringComparison.Ordinal)){
@@ -216,6 +216,25 @@ static class Motor {
   if(line!=null&&line.StartsWith("FFV_PAGE ",StringComparison.Ordinal)&&
      System.Text.RegularExpressions.Regex.IsMatch(line,@"\AFFV_PAGE s_[0-9a-f]{32} (wrong|unchanged|unknown)\z")){
    lock(signalLock)lastPage=line;
+  }
+  if(line!=null&&line.StartsWith("FFV_DELIVERY_ONLY ",StringComparison.Ordinal)&&
+     System.Text.RegularExpressions.Regex.IsMatch(line,@"\AFFV_DELIVERY_ONLY s_[0-9a-f]{32} c_[0-9]{12}\z")){
+   lock(signalLock)lastDelivery=line;
+  }
+ }
+ // A command acknowledged by the client can still end as "unverified".
+ // Only resume dictation for the same session and the exact command ID.
+ internal static bool DeliveredOnly(string output,string error,int exit){
+  if(exit!=1||error.Trim()!="error: task stopped"||output.Contains("ok=false")||
+     output.Contains("Esc pressed twice")||output.Contains("confirm false")||UnverifiedTyping(output))return false;
+  var sessions=System.Text.RegularExpressions.Regex.Matches(output,@"(?m)^session (s_[0-9a-f]{32}) with freefall/0\.6\.0\r?$");
+  if(sessions.Count!=1)return false;
+  var id=sessions[0].Groups[1].Value;
+  var prefix="FFV_DELIVERY_ONLY "+id+" ";
+  lock(signalLock){
+   if(id!=lastSingle||lastDelivery==null||!lastDelivery.StartsWith(prefix,StringComparison.Ordinal))return false;
+   var command=lastDelivery.Substring(prefix.Length);
+   return System.Text.RegularExpressions.Regex.IsMatch(output,@"(?m)^"+command+@" ok=true[ \t]*\r?$");
   }
  }
  internal static string PageWarning(string output){
@@ -285,14 +304,19 @@ static class Motor {
   if(!ready.Task.Wait(70000)||!ready.Task.Result){End(brain);throw new Exception("Sem ligação. Verifica a sessão do ChatGPT no Codex e a instalação do Freefall.");}
  }
  public static string Act(string name,string text,Func<bool> valid,out bool completed,bool braveVoice=false,string mode="background"){
+  bool deliveredOnly;
+  return Act(name,text,valid,out completed,out deliveredOnly,braveVoice,mode);
+ }
+ public static string Act(string name,string text,Func<bool> valid,out bool completed,out bool deliveredOnly,bool braveVoice,string mode){
   completed=false;
+  deliveredOnly=false;
   stopping=false;
   if(!valid())throw new Exception("A janela mudou.");
   if(!Omni.Runtime.Freefall)throw new Exception("Instala o Freefall para executar pedidos visuais.");
   Init();
   if(stopping || !valid())throw new Exception("A janela mudou. Atualiza a lista e escolhe de novo.");
   bool click=mode=="background"&&braveVoice&&ClickRequest(text);
-  lock(signalLock)lastSingle=lastActivation=lastPage=null;
+  lock(signalLock)lastSingle=lastActivation=lastPage=lastDelivery=null;
   if(click){
    // Explicit multiple actions and multi-step instructions keep the normal planner.
    bool single=!System.Text.RegularExpressions.Regex.IsMatch(text,
@@ -319,6 +343,10 @@ static class Motor {
    if(mode=="background"){
     string warning=PageWarning(output.Result);
     if(warning!=null)return warning;
+   }
+   if(click&&DeliveredOnly(output.Result,err.Result,p.ExitCode)){
+    deliveredOnly=true;
+    return "O Freefall confirmou o envio de um clique. O efeito na página ficou por confirmar. Verifica antes de repetir.";
    }
    if(p.ExitCode!=0||log.Contains("ok=false"))return "Pedido interrompido. Verifica a aplicação. "+String.Join(" ",log.Split('\n').Where(x=>x.StartsWith("error:")||x.Contains("ok=false")).Take(2));
    if(mode!="background"){completed=true;return (mode=="dry-run"?"Simulação concluída. ":"Orientação concluída. ")+said;}

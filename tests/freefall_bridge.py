@@ -34,12 +34,12 @@ def adapter(work):
     path = ENGINE / "ligacao.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     functions = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
-                 and node.name in ("create", "watch_clicks", "check_portuguese_addresses")]
+                 and node.name in ("create", "watch_clicks", "observe_local_results")]
     assert len(functions) == 3
     scope = dict(cg=chatgpt, re=re, binary="fixture", args=["fixture"], work=work)
     exec(compile(ast.Module(body=functions, type_ignores=[]), str(path), "exec"), scope)
     return NS(create=scope["create"], watch_clicks=scope["watch_clicks"],
-              check_portuguese_addresses=scope["check_portuguese_addresses"])
+              observe_local_results=scope["observe_local_results"])
 
 
 def check_startup():
@@ -233,6 +233,9 @@ async def check_clicks(bridge, targets, click, *, count=3, by_element=False):
                 break
             first, duplicate = await asyncio.gather(sink.execute(cmd, frame), sink.execute(cmd, frame))
             assert duplicate.error and bool(first.error) == (i == count)
+            if __version__ == "0.6.0":
+                delivered = getattr(session, "_ffv_delivered", None)
+                assert (delivered == (i, session.cmd_id)) == (i != count)
             assert (await sink.execute(cmd, frame)).error
             if by_element:
                 # Losing an element acknowledgement must not cause a second coordinate click.

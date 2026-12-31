@@ -26,7 +26,7 @@ def address_bar(url):
                 id="web_browser_address_and_search_field", x=20, y=5, w=600, h=30)
 
 
-async def check_planner(task, start, url, code, *, owner=True):
+async def check_planner(task, start, url, code, *, owner=True, receipt=None, stopping=False):
     # Run the real offline checker on synthetic Windows frames. Only the
     # recording executor sees the action. Never let a missing verdict turn
     # into success, a second action or a log containing the URL.
@@ -57,7 +57,8 @@ async def check_planner(task, start, url, code, *, owner=True):
     decider = LocalDecider()
     provider = FakeProvider(script=['press #2\ndone "Página aberta."\n'])
     executor = Recorder(DryRunBackend(), clock, killswitch)
-    executor.s = SimpleNamespace(id="s_" + "a" * 32, owner=owner, local=False, mode="background")
+    executor.s = SimpleNamespace(id="s_" + "a" * 32, owner=owner, local=False, mode="background",
+                                 current=4, _ffv_delivered=receipt, stopping=stopping)
     brain = Brain(
         provider=provider, decider=decider, ring=frames, elements=tables, clock=clock, killswitch=killswitch,
         executor=executor, gate=SafetyGate(decider, live=True, mode="mutating", platform="windows"),
@@ -71,6 +72,8 @@ async def check_planner(task, start, url, code, *, owner=True):
     assert brain.task == task and result.status == "unverified"
     assert sent == ["el_press", "done"]
     expected = [f"FFV_PAGE {executor.s.id} {code}"] if code else []
+    if code == "delivery":
+        expected = [f"FFV_DELIVERY_ONLY {executor.s.id} {receipt[1]}"]
     assert out.getvalue().splitlines() == expected
 
 
@@ -109,7 +112,7 @@ async def check_address():
     before = sum(bool(reason(url, "Abre " + guide)) for url in wrong)
     adapter = runpy.run_path(str(Path(__file__).with_name("freefall_bridge.py")))["adapter"]
     with patch.object(done_state, "navigation_reason", done_state.navigation_reason), patch.object(Brain, "run", Brain.run):
-        adapter(None).check_portuguese_addresses()
+        adapter(None).observe_local_results()
         for verb in ("Open ", "Abre ", "Abra ", "Abrir ", "Por favor, abre "):
             for url in (*wrong, start):
                 assert reason(url, verb + guide), (verb, url)
@@ -123,6 +126,14 @@ async def check_address():
         await check_planner("Abre " + guide, start, start, "unchanged")
         await check_planner("Abre " + guide, start, wrong[0], None, owner=False)
         await check_planner("Mostra o guia", start, wrong[0], None)
+        task = "Pedido de voz no Brave. Um só clique. Clica em Guia."
+        receipt = (4, "c_000000000001")
+        await check_planner(task, start, guide, "delivery", receipt=receipt)
+        await check_planner(task, start, guide, None, receipt=receipt, stopping=True)
+        await check_planner(task, start, guide, None, receipt=(3, receipt[1]))
+        await check_planner(task, start, guide, None)
+        await check_planner("Clica em Guia e continua", start, guide, None, receipt=receipt)
+    print("PASS only a single acknowledged request can report delivery, never a stop or another task")
     print("PASS local checker kept unverified, one press, private page warning only for the owner")
     print(f"PASS Abre: {before}/7 wrong destinations rejected before, 7/7 after, 5 valid forms accepted")
 

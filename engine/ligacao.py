@@ -70,8 +70,9 @@ def check_portuguese_addresses():
     if __version__ != "0.6.0":
         return
     from copy import copy
-    from freefall.brain import done_state
+    from freefall.brain import Brain, done_state
     original = done_state.navigation_reason
+    run = Brain.run
     # Freefall compares the host and path. Leave credentials, port numbers,
     # queries, fragments and multi-step requests to the regular planner.
     address = re.compile(
@@ -93,7 +94,23 @@ def check_portuguese_addresses():
         proof.task = "Open " + match[1]
         return original(proof)
 
+    async def report(brain, task, **kwargs):
+        result = await run(brain, task, **kwargs)
+        # The offline checker can finish without a verdict, before Freefall
+        # examines the final page. Keep that outcome and report only the
+        # reason to the matching Windows client. Never log an address.
+        if (result.status == "unverified" and not brain.cfg.dry_run
+                and brain.task == task and address.fullmatch(task.strip())):
+            session = getattr(brain.executor, "s", None)
+            if (session is not None and session.owner and not session.local
+                    and session.mode == "background" and re.fullmatch(r"s_[a-f0-9]{32}", session.id)):
+                reason = checked(brain)
+                code = {done_state._NAV_WRONG: "wrong", done_state._NAV_SAME: "unchanged"}.get(reason, "unknown")
+                print("FFV_PAGE", session.id, code, flush=True)
+        return result
+
     done_state.navigation_reason = checked
+    Brain.run = report
 
 binary=trusted_store_binary()
 def child_env(codex,env=None,home=None):

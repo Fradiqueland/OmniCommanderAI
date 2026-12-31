@@ -204,14 +204,29 @@ static class Motor {
  static void End(Process p){try{if(p!=null && !p.HasExited)p.Kill();}catch{}}
  public static void Stop(){stopping=true;End(run);End(brain);End(dictation);}
   static readonly object signalLock=new object();
- static string lastActivation,lastSingle;
- static void Observe(string line){
+ static string lastActivation,lastSingle,lastPage;
+ internal static void Observe(string line){
   const string prefix="FFV_ACTIVATED ";
   if(line!=null&&line.StartsWith("FFV_SINGLE ",StringComparison.Ordinal)){
    lock(signalLock)lastSingle=lastActivation=line.Substring("FFV_SINGLE ".Length);
   }
   if(line!=null&&line.StartsWith(prefix,StringComparison.Ordinal)){
    lock(signalLock)lastActivation=line.Substring(prefix.Length);
+  }
+  if(line!=null&&line.StartsWith("FFV_PAGE ",StringComparison.Ordinal)&&
+     System.Text.RegularExpressions.Regex.IsMatch(line,@"\AFFV_PAGE s_[0-9a-f]{32} (wrong|unchanged|unknown)\z")){
+   lock(signalLock)lastPage=line;
+  }
+ }
+ internal static string PageWarning(string output){
+  var session=System.Text.RegularExpressions.Regex.Match(output,@"(?m)^session (s_[0-9a-f]{32}) with freefall/");
+  if(!session.Success)return null;
+  var prefix="FFV_PAGE "+session.Groups[1].Value+" ";
+  lock(signalLock){
+   if(lastPage==null||!lastPage.StartsWith(prefix,StringComparison.Ordinal))return null;
+   if(lastPage==prefix+"wrong")return "O endereço visível é diferente do que pediste. Confirma a página antes de continuar.";
+   if(lastPage==prefix+"unchanged")return "A página parece não ter mudado. Verifica o endereço antes de repetir.";
+   return "Não consegui confirmar a página. Verifica o endereço no navegador.";
   }
  }
  internal static bool ClickRequest(string text){
@@ -277,7 +292,7 @@ static class Motor {
   Init();
   if(stopping || !valid())throw new Exception("A janela mudou. Atualiza a lista e escolhe de novo.");
   bool click=mode=="background"&&braveVoice&&ClickRequest(text);
-  lock(signalLock)lastSingle=lastActivation=null;
+  lock(signalLock)lastSingle=lastActivation=lastPage=null;
   if(click){
    // Explicit multiple actions and multi-step instructions keep the normal planner.
    bool single=!System.Text.RegularExpressions.Regex.IsMatch(text,
@@ -301,6 +316,10 @@ static class Motor {
    if(log.Contains("off_target_window")||log.Contains("pointer input refused"))return "Clique bloqueado fora da janela. Mantém a aplicação visível.";
    if(log.Contains("no visible window")||log.Contains("first capture"))return "Não foi possível ver a aplicação. Restaura a janela e atualiza a lista.";
    if(log.Contains("confirm false"))return "O Freefall bloqueou uma ação que exige autorização adicional.";
+   if(mode=="background"){
+    string warning=PageWarning(output.Result);
+    if(warning!=null)return warning;
+   }
    if(p.ExitCode!=0||log.Contains("ok=false"))return "Pedido interrompido. Verifica a aplicação. "+String.Join(" ",log.Split('\n').Where(x=>x.StartsWith("error:")||x.Contains("ok=false")).Take(2));
    if(mode!="background"){completed=true;return (mode=="dry-run"?"Simulação concluída. ":"Orientação concluída. ")+said;}
    if(UnverifiedTyping(output.Result))

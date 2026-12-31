@@ -75,6 +75,12 @@ try {
         throw 'npm upgrade, backup or settings failed'
     }
     Write-Output 'PASS 0.3.7 preserved, upgraded to 0.3.9, repeat, backup, other modules and settings'
+    if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        & python -I -B -X utf8 (Join-Path $PSScriptRoot 'mcp_windows.py') $node
+        if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+            throw 'Installed MCP or preferences failed'
+        }
+    }
 } finally {
     [Net.ServicePointManager]::SecurityProtocol = $previousTls
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }

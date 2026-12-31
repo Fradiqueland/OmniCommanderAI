@@ -1,6 +1,7 @@
 """Exercise a delayed page using only synthetic frames and an in-memory sink."""
 import asyncio
-from contextlib import suppress
+from contextlib import redirect_stdout, suppress
+from io import StringIO
 from pathlib import Path
 import runpy
 from types import SimpleNamespace
@@ -20,7 +21,60 @@ from freefall.safety.killswitch import KillSwitch
 from freefall.types import DisplayGeometry, Frame
 
 
-def check_address():
+def address_bar(url):
+    return dict(n=1, role="field", title="Barra de endereço e pesquisa", value=url,
+                id="web_browser_address_and_search_field", x=20, y=5, w=600, h=30)
+
+
+async def check_planner(task, start, url, code, *, owner=True):
+    # Run the real offline checker on synthetic Windows frames. Only the
+    # recording executor sees the action. Never let a missing verdict turn
+    # into success, a second action or a log containing the URL.
+    clock, killswitch = SessionClock(), KillSwitch()
+    frames, tables = FrameRing(), ElementStore()
+    display = DisplayGeometry(0, 0, 0, 800, 600, 1)
+    sent = []
+
+    def draw(value, initial):
+        frame = frames.push(Frame(b"\xff\xd8" + value.encode(), 800, 600, clock.now(), display=display))
+        frame.changed = True
+        rows = [address_bar(value)]
+        if initial:
+            rows.append(dict(n=2, role="button", title="Guia", x=50, y=100, w=120, h=48))
+        tables.put(parse_table(dict(table=f"t{frame.seq}", frame_seq=frame.seq, frame=[800, 600], elements=rows)))
+
+    class Recorder(Executor):
+        async def execute(self, cmd, frame):
+            sent.append(cmd.verb)
+            result = ExecResult(cmd, posted_t=clock.now())
+            draw(url, False)
+            return result
+
+    async def windows(frame):
+        return [[0, 0, 800, 600]]
+
+    draw(start, True)
+    decider = LocalDecider()
+    provider = FakeProvider(script=['press #2\ndone "Página aberta."\n'])
+    executor = Recorder(DryRunBackend(), clock, killswitch)
+    executor.s = SimpleNamespace(id="s_" + "a" * 32, owner=owner, local=False, mode="background")
+    brain = Brain(
+        provider=provider, decider=decider, ring=frames, elements=tables, clock=clock, killswitch=killswitch,
+        executor=executor, gate=SafetyGate(decider, live=True, mode="mutating", platform="windows"),
+        config=BrainConfig(max_turns=1, early_done_threshold=None, dry_run=False, platform="windows",
+                           app_client=True, background=True, language="pt", app_response_timeout_s=.05),
+        printer=lambda s: None,
+    )
+    brain.target_windows = windows
+    with redirect_stdout(StringIO()) as out:
+        result = await asyncio.wait_for(brain.run(task), 12)
+    assert brain.task == task and result.status == "unverified"
+    assert sent == ["el_press", "done"]
+    expected = [f"FFV_PAGE {executor.s.id} {code}"] if code else []
+    assert out.getvalue().splitlines() == expected
+
+
+async def check_address():
     # Provide the engine's completion check with a synthetic Windows address
     # bar before and after a recorded press. No live executor or web request.
     from freefall.brain import done_state, table_proof
@@ -29,9 +83,7 @@ def check_address():
     guide = start + "team/guide"
 
     def bar(seq, url):
-        field = dict(n=1, role="field", title="Barra de endereço e pesquisa", value=url,
-                     id="web_browser_address_and_search_field", x=20, y=5, w=600, h=30)
-        return parse_table(dict(table=f"t{seq}", frame_seq=seq, frame=[800, 600], elements=[field]))
+        return parse_table(dict(table=f"t{seq}", frame_seq=seq, frame=[800, 600], elements=[address_bar(url)]))
 
     def reason(url, task, *, dry_run=False):
         tables = ElementStore()
@@ -56,7 +108,7 @@ def check_address():
     baseline = [reason(start, task) for task in ignored]
     before = sum(bool(reason(url, "Abre " + guide)) for url in wrong)
     adapter = runpy.run_path(str(Path(__file__).with_name("freefall_bridge.py")))["adapter"]
-    with patch.object(done_state, "navigation_reason", done_state.navigation_reason):
+    with patch.object(done_state, "navigation_reason", done_state.navigation_reason), patch.object(Brain, "run", Brain.run):
         adapter(None).check_portuguese_addresses()
         for verb in ("Open ", "Abre ", "Abra ", "Abrir ", "Por favor, abre "):
             for url in (*wrong, start):
@@ -65,6 +117,13 @@ def check_address():
                 assert reason(url, verb + guide) is None, (verb, url)
             assert reason(start, verb + guide, dry_run=True) is None
         assert [reason(start, task) for task in ignored] == baseline
+        for url in wrong:
+            await check_planner("Abre " + guide, start, url, "wrong")
+        await check_planner("Abre " + guide, start, guide, "unknown")
+        await check_planner("Abre " + guide, start, start, "unchanged")
+        await check_planner("Abre " + guide, start, wrong[0], None, owner=False)
+        await check_planner("Mostra o guia", start, wrong[0], None)
+    print("PASS local checker kept unverified, one press, private page warning only for the owner")
     print(f"PASS Abre: {before}/7 wrong destinations rejected before, 7/7 after, 5 valid forms accepted")
 
 
@@ -134,7 +193,7 @@ async def check(cancel):
 
 if __name__ == "__main__":
     if __version__ == "0.6.0":
-        check_address()
+        asyncio.run(check_address())
     asyncio.run(check(cancel=False))
     asyncio.run(check(cancel=True))
     print("PASS delayed named button, same window, no stale input and stop while loading")

@@ -98,6 +98,18 @@ namespace Omni {
             const string uncheckedText="c_000000000002 ok=true typed, but not verified: the app's text could not be read back (read_failed)";
             if(!Motor.UnverifiedTyping("c_000000000001 ok=true \r\n"+uncheckedText+"\r\n")||
                Motor.UnverifiedTyping("say: "+uncheckedText)||Motor.UnverifiedTyping("c_000000000001 ok=true \n"))return 1;
+            const string sid="s_0123456789abcdef0123456789abcdef";
+            const string page="session "+sid+" with freefall/0.6.0\r\n";
+            Motor.Observe("say: FFV_PAGE "+sid+" wrong");
+            Motor.Observe("FFV_PAGE "+sid+" invalid");
+            if(Motor.PageWarning(page)!=null)return 1;
+            Motor.Observe("FFV_PAGE "+sid+" wrong");
+            if(!Motor.PageWarning(page).Contains("diferente")||Motor.PageWarning("say: "+page)!=null||
+               Motor.PageWarning(page.Replace(sid,"s_ffffffffffffffffffffffffffffffff"))!=null)return 1;
+            Motor.Observe("FFV_PAGE "+sid+" unchanged");
+            if(!Motor.PageWarning(page).Contains("mudado"))return 1;
+            Motor.Observe("FFV_PAGE "+sid+" unknown");
+            if(!Motor.PageWarning(page).Contains("Não consegui confirmar"))return 1;
             const string policy="capture: Windows screen capture is turned off by Group Policy";
             if(Motor.ClientFailure("say: error: "+policy)!=null||Motor.ClientFailure("error: unrelated")!=null||
                !Motor.ClientFailure("error: first capture: "+policy+"\r\n").Contains("administrador")||

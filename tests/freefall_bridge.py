@@ -25,6 +25,7 @@ from freefall.types import Frame
 
 
 ENGINE = Path(__file__).resolve().parents[1] / "engine"
+SINCE_040 = tuple(map(int, __version__.split("."))) >= (0, 4, 0)
 
 
 def adapter(work):
@@ -33,11 +34,12 @@ def adapter(work):
     path = ENGINE / "ligacao.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     functions = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
-                 and node.name in ("create", "watch_clicks")]
-    assert len(functions) == 2
+                 and node.name in ("create", "watch_clicks", "check_portuguese_addresses")]
+    assert len(functions) == 3
     scope = dict(cg=chatgpt, re=re, binary="fixture", args=["fixture"], work=work)
     exec(compile(ast.Module(body=functions, type_ignores=[]), str(path), "exec"), scope)
-    return NS(create=scope["create"], watch_clicks=scope["watch_clicks"])
+    return NS(create=scope["create"], watch_clicks=scope["watch_clicks"],
+              check_portuguese_addresses=scope["check_portuguese_addresses"])
 
 
 def check_startup():
@@ -71,7 +73,7 @@ def check_startup():
             patch.object(cli, "run_until_terminated", lambda start: asyncio.run(start())):
         assert not parsed.func(parsed)
     assert output.getvalue().count(marker) == 1
-    print("PASS Freefall 0.4.0 loopback-only startup and readiness after simulated bind")
+    print(f"PASS Freefall {__version__} loopback-only startup and readiness after simulated bind")
 
 
 class Transport:
@@ -96,7 +98,7 @@ class Transport:
         assert method == "turn/start" and params["threadId"] == "fixture"
         # A command split over two deltas, then a new message in the same turn.
         parts = [("1", "say "), ("1", "Pronto")]
-        if __version__ == "0.4.0":
+        if SINCE_040:
             parts.append(("2", "done"))
         for item, text in parts:
             self.queue.put_nowait({"method": "item/agentMessage/delta", "params": {"itemId": item, "delta": text}})
@@ -108,8 +110,10 @@ async def check_provider(bridge):
     cfg = load_config(ENGINE / "voz.toml")
     assert cfg.provider == "chatgpt:" and not cfg.codex_effort
     assert cfg.confirmations and not cfg.log_sessions and not cfg.drive_allowed
+    assert cfg.max_turns == 8 and getattr(cfg, "gate_profile", "main") == "main"
+    assert getattr(cfg, "planner_tools", "off") == "off" and not getattr(cfg, "escalate_model", "")
     assert cfg.decider == "local" and cfg.stt == "off" and cfg.stt_language == "pt"
-    if __version__ == "0.4.0":
+    if SINCE_040:
         from freefall.config import read_back_flags
         assert read_back_flags(cfg, "windows") == (False, False)
     with patch.object(chatgpt, "create", bridge.create):
@@ -124,7 +128,7 @@ async def check_provider(bridge):
 
             with patch.object(provider, "_client", client):
                 result = [item async for item in provider.stream([chatgpt.Message("user", "teste")])]
-            expected = ["say Pronto", "done"] if __version__ == "0.4.0" else ["say Pronto"]
+            expected = ["say Pronto", "done"] if SINCE_040 else ["say Pronto"]
             assert "".join(result).splitlines() == expected
             thread, turn = transport.calls["thread/start"], transport.calls["turn/start"]
             assert thread["sandbox"] == "read-only" and thread["ephemeral"]
@@ -133,6 +137,54 @@ async def check_provider(bridge):
             else:
                 assert {"model", "effort"}.isdisjoint(thread.keys() | turn.keys())
     print("PASS Codex defaults for voice and planning, explicit control and privacy flags")
+
+
+async def check_stream_recovery(bridge):
+    # A retry can repeat a delivered tool call. Only the ID, not the text,
+    # determines whether a call was already delivered.
+    class Replay(Transport):
+        def __init__(self, fail):
+            super().__init__()
+            self.fail = fail
+            self.responses = []
+
+        async def reply(self, msg, result):
+            assert result["success"]
+            self.responses.append(msg["id"])
+
+        async def request(self, method, params):
+            if method == "thread/start":
+                return await super().request(method, params)
+            assert method == "turn/start"
+            if self.fail:
+                self.queue.put_nowait({"method": "item/agentMessage/delta", "params": {"delta": "done"}})
+                turn = {"status": "failed", "error": {"message": "synthetic stream failure"}}
+            else:
+                for index, call_id in enumerate(("a", "a", "b"), 1):
+                    if index == 2:
+                        self.queue.put_nowait({"method": "error", "params": {"willRetry": True}})
+                    self.queue.put_nowait({
+                        "id": index, "method": "item/tool/call",
+                        "params": {"tool": chatgpt.TOOL_NAME, "callId": call_id, "arguments": {"lines": ["press tab"]}},
+                    })
+                turn = {"status": "completed"}
+            self.queue.put_nowait({"method": "turn/completed", "params": {"turn": turn}})
+            return {"turn": {"id": "fixture-turn"}}
+
+    for fail in (True, False):
+        provider = bridge.create("", None)
+        transport = Replay(fail)
+        lines = []
+        with patch.object(provider, "_client", AsyncMock(return_value=transport)):
+            try:
+                async for piece in provider.stream([chatgpt.Message("user", "teste")]):
+                    lines.append(str(piece))
+            except chatgpt.ProviderError as exc:
+                assert fail and "synthetic stream failure" in str(exc) and not lines
+            else:
+                assert not fail and lines == ["press tab\n", "press tab\n"], lines
+                assert transport.responses == [1, 2, 3]
+    print("PASS Codex failed stream, retry, duplicate delivery and separate identical commands")
 
 
 async def check_clicks(bridge, targets, click, *, count=3, by_element=False):
@@ -250,14 +302,16 @@ async def main():
     with tempfile.TemporaryDirectory() as work:
         bridge = adapter(work)
         await check_provider(bridge)
+        if __version__ == "0.6.0":
+            await check_stream_recovery(bridge)
         await check_control(work)
         targets = [(90, 60), (220, 60), (350, 60), (90, 60)]
         await check_clicks(bridge, targets, record_only)
-        if __version__ == "0.4.0":
+        if SINCE_040:
             await check_clicks(bridge, targets, record_only, by_element=True)
 
 
 if __name__ == "__main__":
-    if __version__ == "0.4.0":
+    if SINCE_040:
         check_startup()
     asyncio.run(main())

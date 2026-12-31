@@ -1,7 +1,12 @@
 """Exercise a delayed page using only synthetic frames and an in-memory sink."""
 import asyncio
 from contextlib import suppress
+from pathlib import Path
+import runpy
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from freefall import __version__
 from freefall.act.executor import ExecResult, Executor
 from freefall.act.quartz import DryRunBackend
 from freefall.brain import Brain, BrainConfig
@@ -13,6 +18,54 @@ from freefall.providers.fake import FakeProvider
 from freefall.safety.gate import SafetyGate
 from freefall.safety.killswitch import KillSwitch
 from freefall.types import DisplayGeometry, Frame
+
+
+def check_address():
+    # Provide the engine's completion check with a synthetic Windows address
+    # bar before and after a recorded press. No live executor or web request.
+    from freefall.brain import done_state, table_proof
+
+    start = "https://docs.example.org/"
+    guide = start + "team/guide"
+
+    def bar(seq, url):
+        field = dict(n=1, role="field", title="Barra de endereço e pesquisa", value=url,
+                     id="web_browser_address_and_search_field", x=20, y=5, w=600, h=30)
+        return parse_table(dict(table=f"t{seq}", frame_seq=seq, frame=[800, 600], elements=[field]))
+
+    def reason(url, task, *, dry_run=False):
+        tables = ElementStore()
+        tables.put(bar(2, url))
+        frame = SimpleNamespace(seq=2, width=800, height=600)
+        context = SimpleNamespace(task=task, cfg=SimpleNamespace(dry_run=dry_run), elements=tables,
+                                  ring=SimpleNamespace(newest=lambda: frame), _seq_at_mutation=1,
+                                  _shows_last_input=lambda current: current is frame)
+        previous = table_proof.Ran(turn=1, verb="el_press", ok=True, asked=False, table=bar(1, start))
+        table_proof.record_for(context).lines.append(previous)
+        result = done_state.navigation_reason(context)
+        assert context.task == task and table_proof.record_for(context).lines == [previous]
+        return result
+
+    wrong = (start + "guide/team", "https://old.docs.example.org/team/guide", guide + "/archive",
+             start + "team", "https://example.org/team/guide", "https://docs.example.org.evil.example/team/guide",
+             guide + "s")
+    valid = (guide, guide + "/", guide + "?ref=test", guide + "#intro", guide.replace("docs", "DOCS"))
+    ignored = ("Não abras " + guide, "Escreve Abre " + guide, "Abre " + guide + " e volta",
+               "Abre " + guide + "?q=test", "Abre " + guide + "#notes", "Abre https://user@docs.example.org/",
+               "Abre https://docs.example.org:8443/", "Abre " + guide + "\nClica no botão")
+    baseline = [reason(start, task) for task in ignored]
+    before = sum(bool(reason(url, "Abre " + guide)) for url in wrong)
+    adapter = runpy.run_path(str(Path(__file__).with_name("freefall_bridge.py")))["adapter"]
+    with patch.object(done_state, "navigation_reason", done_state.navigation_reason):
+        adapter(None).check_portuguese_addresses()
+        for verb in ("Open ", "Abre ", "Abra ", "Abrir ", "Por favor, abre "):
+            for url in (*wrong, start):
+                assert reason(url, verb + guide), (verb, url)
+            for url in valid:
+                assert reason(url, verb + guide) is None, (verb, url)
+            assert reason(start, verb + guide, dry_run=True) is None
+        assert [reason(start, task) for task in ignored] == baseline
+    print(f"PASS Abre: {before}/7 wrong destinations rejected before, 7/7 after, 5 valid forms accepted")
 
 
 async def check(cancel):
@@ -80,6 +133,8 @@ async def check(cancel):
 
 
 if __name__ == "__main__":
+    if __version__ == "0.6.0":
+        check_address()
     asyncio.run(check(cancel=False))
     asyncio.run(check(cancel=True))
     print("PASS delayed named button, same window, no stale input and stop while loading")

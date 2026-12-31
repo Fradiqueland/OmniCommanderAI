@@ -102,6 +102,8 @@ function Get-FreefallPins {
         '0.3.1' = '00ca8f3fb4c4c3568287d5aae6f388bb3cc8f1ca0077ad48b157e3a6de93e2e1'
         '0.3.2' = 'e75a7e85f624acdde8645473839537ecffba405c2b01a89c0411ef0bf60d237e'
         '0.4.0' = '7e8b9444f97bfe50df5efe054e442001e8e4fe005b7de0651c2c1038634ea075'
+        '0.5.0' = '638e656d63e49786a83af141d5248130d386597d3b83a90b698ba3effd667430'
+        '0.6.0' = '2ee7fbc99995962343d6d1e7ae37352868de582bf5358285cf37ceea5888e16e'
     }
 }
 
@@ -136,7 +138,7 @@ function Expand-FreefallImage([string]$msi, [string]$image) {
 }
 
 function Install-Freefall([switch]$Upgrade) {
-    $current = '0.4.0'
+    $current = '0.6.0'
     $parent = Join-Path $root 'runtime-freefall'
     $target = Join-Path $parent 'Freefall'
     if (Test-Path -LiteralPath $parent) { Assert-ModuleFolder $parent }
@@ -150,7 +152,8 @@ function Install-Freefall([switch]$Upgrade) {
             Write-Warning "Mantive o Freefall $installed. Para atualizar, fecha o OmniCommander e os clientes MCP e usa -UpdateFreefall."
             return
         }
-        if ($installed -notin '0.3.0','0.3.1','0.3.2') { throw 'Só é possível atualizar um motor privado 0.3.0, 0.3.1 ou 0.3.2.' }
+        # Get-FreefallVersion accepts only the pinned images. Never downgrade a newer one.
+        if ([version]$installed -ge [version]$current) { throw 'A versão privada é mais recente. Mantive o motor atual.' }
     } elseif ($Upgrade) {
         throw 'Não existe um motor privado para atualizar. Usa -Freefall para preparar o motor ou gere a instalação externa no Freefall.'
     } elseif (Test-Freefall (Join-Path $programs 'Freefall')) {
@@ -160,7 +163,7 @@ function Install-Freefall([switch]$Upgrade) {
 
     Write-Output "A preparar o motor visual Freefall $current…"
     $msi = Join-Path $stage 'Freefall-windows-x64.msi'
-    Save-VerifiedFile 'https://github.com/walidboulanouar/freefall/releases/download/v0.4.0/Freefall-windows-x64.msi' $msi '39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99'
+    Save-VerifiedFile 'https://github.com/walidboulanouar/freefall/releases/download/v0.6.0/Freefall-windows-x64.msi' $msi '6795e48baee6554bd25886a5c4e91b0bb867da5b51d295b5095bde0b54660b4a'
 
     $source = Expand-FreefallImage $msi (Join-Path $stage 'ff')
     if ((Get-FreefallVersion $source) -ne $current) { throw "O motor extraído não é o Freefall $current." }

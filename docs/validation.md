@@ -1,6 +1,6 @@
 # Validação da versão 0.1.0
 
-A versão é uma pré-visualização. A primeira tabela regista os ensaios originais da 0.1.0. A [revisão dos módulos](#revisão-dos-módulos) indica os resultados com o Freefall 0.4.0 e o Desktop Commander MCP 0.3.9.
+A versão é uma pré-visualização. A primeira tabela regista os ensaios originais da 0.1.0. A [revisão dos módulos](#revisão-dos-módulos) indica os resultados com o Freefall 0.6.0 e o Desktop Commander MCP 0.3.9.
 
 | Área | Verificação concluída | Limite |
 | --- | --- | --- |
@@ -15,7 +15,40 @@ A versão é uma pré-visualização. A primeira tabela regista os ensaios origi
 
 ## Revisão dos módulos
 
-### Freefall 0.4.0 e Desktop Commander MCP 0.3.9 · 30 de dezembro de 2026
+### Freefall 0.6.0 e Desktop Commander MCP 0.3.9 · 31 de dezembro de 2026
+
+A proposta atualiza os motores da pré-visualização modular 0.1.0. O ramo principal usa Freefall 0.3.0 e Desktop Commander MCP 0.3.7. A [preparação](modules.md) mantém as instalações existentes. A troca de um motor privado exige um pedido explícito e guarda uma cópia.
+
+#### Alterações e riscos
+
+- O [Freefall 0.5.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.5.0) passa a registar consentimento por fornecedor e origem. Envia alterações mais compactas da árvore de acessibilidade e verifica mais resultados antes de concluir uma tarefa. A primeira utilização de uma combinação nova pode exigir consentimento.
+- O [Freefall 0.6.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.6.0) melhora a validação de endereços e de ficheiros JSON, o tratamento de interrupções nas respostas e as confirmações em mais idiomas. As medições publicadas em macOS e o novo diálogo de aprovação da interface gráfica não demonstram o tempo de resposta do cliente de voz no Windows. Passaram os testes oficiais da [0.5.0](https://github.com/walidboulanouar/freefall/actions/runs/52692099115) e da [0.6.0](https://github.com/walidboulanouar/freefall/actions/runs/52792559207).
+- A adaptação de «Abre» aplica a [verificação do destino](https://github.com/walidboulanouar/freefall/blob/v0.6.0/src/freefall/brain/done_state.py) apenas à versão 0.6.0. O planeador recebe a ordem original. A comparação do domínio e caminho depende dos dados de acessibilidade e não valida todos os componentes do URL. O modo de simulação permanece inalterado. Mantêm-se as confirmações e os limites à janela escolhida.
+- O [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) continua estável no [npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). A etiqueta e o pacote indicam a mesma revisão, `71c34b2b79521643f6fbc40f9ee6bf831f03f796`. [Desde a 0.3.7](https://github.com/wonderwhy-er/DesktopCommanderMCP/compare/v0.3.7...v0.3.9), o canal remoto após uma reversão respeita a indicação do servidor, com recurso a Broadcast na ausência dessa indicação. O OmniCommander usa o servidor local. O npm pode resolver dependências indiretas diferentes e o servidor pode obter o Chrome para PDF.
+- O [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.6.0/LICENSE) e o [Desktop Commander MCP](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) mantêm a licença MIT. A redistribuição de código requer a preservação dos avisos. Os modelos, serviços alojados e restantes dependências têm termos próprios. Ver [avisos](../NOTICE.md).
+
+#### Integridade dos ficheiros
+
+Verificámos os seis MSI oficiais x64 com as somas da publicação e os metadados dos ficheiros. O cliente Windows continua em pré-visualização, sem assinatura digital. A segunda coluna identifica a transferência. A terceira é o SHA-256 calculado sobre a lista ordenada dos caminhos e resumos de cada imagem extraída, segundo `scripts/Modules.ps1`.
+
+| Imagem | SHA-256 do MSI | SHA-256 da lista |
+| --- | --- | --- |
+| [0.5.0](https://github.com/walidboulanouar/freefall/releases/download/v0.5.0/SHA256SUMS), 2 630 ficheiros | `4a58dce36463dfa870e7c4041d2a9d3a8d381549c45fede7273ce8e7273da29d` | `638e656d63e49786a83af141d5248130d386597d3b83a90b698ba3effd667430` |
+| [0.6.0](https://github.com/walidboulanouar/freefall/releases/download/v0.6.0/SHA256SUMS), 2 634 ficheiros | `6795e48baee6554bd25886a5c4e91b0bb867da5b51d295b5095bde0b54660b4a` | `2ee7fbc99995962343d6d1e7ae37352868de582bf5358285cf37ceea5888e16e` |
+
+Os 149 e 151 ficheiros Python coincidiram com o código publicado nas revisões [0.5.0](https://github.com/walidboulanouar/freefall/tree/548a00995765f6f5c8c3d8b6a3b9ddf98026ba88/src/freefall) e [0.6.0](https://github.com/walidboulanouar/freefall/tree/fa158a33c32015ba89e0bc81e23e38678ca09824/src/freefall), respetivamente, após normalizar os finais de linha. Para o npm 0.3.9, confirmámos o SHA-512, a assinatura, a [proveniência](https://registry.npmjs.org/-/npm/v1/attestations/@wonderwhy-er%2Fdesktop-commander@0.3.9) e o resumo dos 313 ficheiros de `package.json` e `dist`.
+
+#### Ensaios em ambiente isolado
+
+| Área | Resultado e limites |
+| --- | --- |
+| MCP | Nas seis versões do Freefall o servidor 0.3.9 e o OmniCommander mantiveram as mesmas 36 ferramentas e esquemas. Passaram as operações com acentos, a recusa fora da pasta de teste, a paragem e a retoma com uma imagem nova. A pesquisa encontrou o alvo em 4 096 ficheiros. |
+| Codex | O transporte simulado confirmou que o modo herdado omite o modelo e o esforço de raciocínio. As opções explícitas passaram. Após uma falha simulada, o fornecedor rejeitou uma resposta incompleta, ignorou uma entrega duplicada e conservou duas ordens iguais com identificadores distintos. Não foi usada uma conta real. |
+| Confirmações | Na 0.6.0, as 90 decisões sintéticas com as regras do Windows deram 14 recusas, 58 pedidos de confirmação e 18 autorizações. Os 74 casos na 0.5.0 e os 72 na 0.4.0 também passaram. |
+| Navegação | Com «Abre», a verificação isolada rejeitou 7 de 7 destinos errados, antes 0 de 7. Aceitou as 5 variantes válidas. O teste usa uma barra de endereços sintética. No Brave isolado, os três cliques seguidos por coordenadas e os três por elemento chegaram uma vez cada. |
+| Voz | Em Linux, com áudio sintético de Portugal, o ensaio reconheceu 5 de 9 ordens de clique, 3 de 3 paragens e nenhum dos 2 exemplos de controlo como comando. Seis variantes de contexto e oito de áudio não melhoraram o resultado. Mantivemos os parâmetros atuais. |
+
+### Histórico do Freefall 0.4.0 e Desktop Commander MCP 0.3.9 · 30 de dezembro de 2026
 
 Esta proposta aplica-se à pré-visualização 0.1.0 com módulos. O ramo principal prepara o Freefall 0.3.0 e o Desktop Commander MCP 0.3.7. A atualização de motores privados é explícita. A [preparação](modules.md) conserva as versões reconhecidas e as preferências.
 

@@ -98,6 +98,15 @@ namespace Omni {
             const string uncheckedText="c_000000000002 ok=true typed, but not verified: the app's text could not be read back (read_failed)";
             if(!Motor.UnverifiedTyping("c_000000000001 ok=true \r\n"+uncheckedText+"\r\n")||
                Motor.UnverifiedTyping("say: "+uncheckedText)||Motor.UnverifiedTyping("c_000000000001 ok=true \n"))return 1;
+            const string policy="capture: Windows screen capture is turned off by Group Policy";
+            if(Motor.ClientFailure("say: error: "+policy)!=null||Motor.ClientFailure("error: unrelated")!=null||
+               !Motor.ClientFailure("error: first capture: "+policy+"\r\n").Contains("administrador")||
+               !Motor.ClientFailure("error: capture: graphicsCaptureProgrammatic is denied for this desktop app").Contains("Freefall")||
+               !Motor.ClientFailure("error: capture: graphicsCaptureProgrammatic is denied for all users").Contains("recusou")||
+               !Motor.ClientFailure("error: Windows refused screen capture: check Settings").Contains("recusou")||
+               !Motor.ClientFailure("error: capture: this process runs in Windows session 0").Contains("sessão")||
+               !Motor.ClientFailure("error: capture: Windows says screen capture (Windows.Graphics.Capture) is not available in this session.").Contains("sessão")||
+               !Motor.ClientFailure("error: nothing to do: every task in the list is already checked off\r\n").Contains("concluídos"))return 1;
             var config=Path.Combine(Home,"preferences.json");
             if(File.Exists(config))Preferences.Parse(File.ReadAllText(config));
             return 0;

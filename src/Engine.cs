@@ -219,11 +219,29 @@ static class Motor {
    @"^\s*(?:por favor[,\s]+)?(?:cli(?:ca|car|que)|carreg(?:a|ar|ue)|pr(?:eme|emir|ima)|pression(?:a|ar|e)|(?:dá|dar|faz|fazer)\s+(?:um\s+)?(?:duplo\s+)?clique)\b",
    System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
  }
- // Freefall 0.4.0 can acknowledge delivery without seeing the typed text.
+ // Since 0.4.0 Freefall can acknowledge delivery without seeing the typed text.
  // A model reply containing those words is not a client result.
  internal static bool UnverifiedTyping(string output){
   return System.Text.RegularExpressions.Regex.IsMatch(output,
    @"(?m)^c_[0-9]+ ok=true typed, but not verified:");
+ }
+ // Only diagnose errors from the Windows client. Never act on a model reply
+ // or retry a command that may already have changed the target.
+ internal static string ClientFailure(string stderr){
+  foreach(var line in stderr.Split('\n')){
+   if(!line.StartsWith("error: ",StringComparison.Ordinal))continue;
+   if(line.Contains("screen capture is turned off by Group Policy"))
+    return "A política do Windows bloqueou a captura. Contacta o administrador deste computador.";
+   if(line.Contains("graphicsCaptureProgrammatic is denied for this desktop app"))
+    return "O Windows bloqueou a captura para o Freefall. Consulta Privacidade e segurança nas Definições do Windows.";
+   if(line.Contains("graphicsCaptureProgrammatic is denied")||line.Contains("Windows refused screen capture:"))
+    return "O Windows recusou a captura da janela. Verifica as definições de privacidade e as restrições deste computador.";
+   if(line.Contains("Windows.Graphics.Capture) is not available in this session")||line.Contains("Windows session 0"))
+    return "A captura de janelas não está disponível nesta sessão. Usa uma sessão de ambiente de trabalho do Windows.";
+   if(line.TrimEnd()=="error: nothing to do: every task in the list is already checked off")
+    return "Todos os itens da lista já estão marcados como concluídos. Não executei novas ações.";
+  }
+  return null;
  }
  static string ClickStatus(string log,string said,out bool completed){
   completed=false;
@@ -274,6 +292,10 @@ static class Motor {
    if(!p.WaitForExit(115000)){End(p); throw new Exception("Tempo esgotado. Confirma o resultado na aplicação.");}
    string log=output.Result+"\n"+err.Result;
    if(stopping||log.Contains("Esc pressed twice"))return "Interrompido. Verifica as ações já realizadas.";
+   if(p.ExitCode!=0){
+    string failure=ClientFailure(err.Result);
+    if(failure!=null)return failure;
+   }
    var said=String.Join(" ",log.Split('\n').Where(x=>x.StartsWith("say: ")).Select(x=>x.Substring(5).Trim()).Distinct());
    if(log.Contains("no_frame_mapping"))return "A imagem expirou. Confirma o estado da janela antes de tentar novamente.";
    if(log.Contains("off_target_window")||log.Contains("pointer input refused"))return "Clique bloqueado fora da janela. Mantém a aplicação visível.";

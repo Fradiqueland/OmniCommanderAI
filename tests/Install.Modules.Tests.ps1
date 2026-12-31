@@ -45,7 +45,7 @@ try {
     $voice = Join-Path $root 'voice'
     $modules = Join-Path $root 'modules'
     & $installed -All
-    if ((Get-FreefallVersion $engine) -ne '0.4.0' -or !(Test-Voice $voice) -or
+    if ((Get-FreefallVersion $engine) -ne '0.6.0' -or !(Test-Voice $voice) -or
         (Get-CommanderVersion $modules) -ne '0.3.9' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
         throw 'Fresh installation or settings failed'
     }
@@ -70,7 +70,7 @@ try {
     & $installed -UpdateCommander
     $copies = @(Get-ChildItem -LiteralPath $root -Filter 'modules-backup-0.3.7-*')
     if ($copies.Count -ne 1 -or (Get-CommanderVersion $copies[0].FullName) -ne '0.3.7' -or
-        (Get-CommanderVersion $modules) -ne '0.3.9' -or (Get-FreefallVersion $engine) -ne '0.4.0' -or
+        (Get-CommanderVersion $modules) -ne '0.3.9' -or (Get-FreefallVersion $engine) -ne '0.6.0' -or
         !(Test-Voice $voice) -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
         throw 'npm upgrade, backup or settings failed'
     }

@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Opt-in, disposable Windows x64 environment only. Fetches four release images.
+# Opt-in, disposable Windows x64 environment only. Checks six release images.
 # Use administrative extraction only. Never install an MSI or invoke the GUI.
 [CmdletBinding()]
 param()
@@ -14,11 +14,11 @@ function Test-Bridge([string]$Path, [string]$Version) {
     $python = Join-Path $Path 'brain\python\python.exe'
     & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'freefall_bridge.py')
     if ($LASTEXITCODE -ne 0) { throw "Freefall $Version bridge failed" }
-    if ($Version -in '0.3.2','0.4.0') {
+    if ([version]$Version -ge [version]'0.3.2') {
         & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'freefall_safety.py')
         if ($LASTEXITCODE -ne 0) { throw 'Freefall safety regression' }
     }
-    if ($Version -eq '0.4.0') {
+    if ([version]$Version -ge [version]'0.4.0') {
         & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'freefall_navigation.py')
         if ($LASTEXITCODE -ne 0) { throw 'Freefall delayed button or stop regression' }
     }
@@ -43,6 +43,8 @@ try {
         '0.3.0' = '3d8e58fe9de50db96f83176f8855cac56ed002b3a0c885660820832f03c96da9'
         '0.3.1' = 'b77bcde14680b6ed3bdc911cbbb604e88d149e8f4d581507bfbb9a40cf45cddc'
         '0.3.2' = '146223ce08cc334e49f388a767fa00d15088e561caff42fd3ade8ce24e6e2e19'
+        '0.4.0' = '39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99'
+        '0.5.0' = '4a58dce36463dfa870e7c4041d2a9d3a8d381549c45fede7273ce8e7273da29d'
     }
     foreach ($old in $images.Keys) {
         $msi = Join-Path $fixture "Freefall-$old.msi"
@@ -52,15 +54,15 @@ try {
         & $scriptPath -Freefall
         Test-Bridge $target $old
         & $scriptPath -UpdateFreefall
-        Test-Bridge $target '0.4.0'
+        Test-Bridge $target '0.6.0'
         & $scriptPath -UpdateFreefall
         $copies = @(Get-ChildItem -LiteralPath $parent -Filter "Freefall-backup-$old-*")
         if ($copies.Count -ne 1 -or (Get-FreefallVersion $copies[0].FullName) -ne $old -or
-            (Get-FreefallVersion $target) -ne '0.4.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+            (Get-FreefallVersion $target) -ne '0.6.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
             throw "Windows image upgrade, backup or settings failed for $old"
         }
         [IO.Directory]::Move($target, (Join-Path $fixture "upgraded-from-$old"))
-        Write-Output "PASS Windows Installer /a, $old to 0.4.0, repeat, backup and preferences"
+        Write-Output "PASS Windows Installer /a, $old to 0.6.0, repeat, backup and preferences"
     }
 } finally {
     [Net.ServicePointManager]::SecurityProtocol = $previousTls

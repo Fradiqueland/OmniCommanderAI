@@ -64,7 +64,7 @@ try {
     $env:LOCALAPPDATA = $temp
     & $modules -Freefall
     $engine = Join-Path $temp 'OmniCommanderAI\runtime-freefall\Freefall'
-    if ((Get-FreefallVersion $engine) -ne '0.4.0') { throw 'Unexpected Freefall version for Brave' }
+    if ((Get-FreefallVersion $engine) -ne '0.6.0') { throw 'Unexpected Freefall version for Brave' }
     $browserZip = Join-Path $temp 'brave.zip'
     Save-VerifiedFile 'https://github.com/brave/brave-browser/releases/download/v1.101.68/brave-v1.101.68-win32-x64.zip' $browserZip '3b0d195a71f5264e5bd22195adc22cd7d97ec1189b217d6e9c1a7b1dab6db891'
     $browser = Join-Path $temp 'browser'

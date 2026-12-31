@@ -101,10 +101,10 @@ try {
     # A fake MSI extractor writes inert fixtures only. No Windows Installer, network
     # or binary execution. The precomputed pins cover all three files in each tree.
     $ffPins = Get-FreefallPins
-    if ($ffPins.Count -ne 4 -or @($ffPins.Values | Sort-Object -Unique).Count -ne 4) {
+    if ($ffPins.Count -ne 6 -or @($ffPins.Values | Sort-Object -Unique).Count -ne 6) {
         throw 'Missing or duplicate Freefall fingerprints'
     }
-    foreach ($version in '0.3.0','0.3.1','0.3.2','0.4.0') {
+    foreach ($version in '0.3.0','0.3.1','0.3.2','0.4.0','0.5.0','0.6.0') {
         if ($ffPins[$version] -cnotmatch '^[a-f0-9]{64}$') { throw "Missing fingerprint for Freefall $version" }
     }
     function Get-FreefallPins {
@@ -113,6 +113,8 @@ try {
             '0.3.1' = 'b6bf48411349c43eb4b31f586925f6bc460de2994b0b0991e9b6e0245b3961ac'
             '0.3.2' = '4299d2006fb4fb4c0d0ce661541a9e8f94034d52b8916109a96d3c13851ea303'
             '0.4.0' = '509063e42f408547c2dd86d5811256339d4fac23a14fa6d0ab13d1e3907c0485'
+            '0.5.0' = '720b54f108c78e6a11aff81c4fa07af8b09ee4571e12e12e4c6f3f8f28056ea7'
+            '0.6.0' = '455adde410d35a361084b18d8bda9be64e4f92ee0b12fc6b6de3cb32a1f193bb'
         }
     }
     function New-FreefallTree($Directory, $Version) {
@@ -131,9 +133,9 @@ try {
     $private = Join-Path $parent 'Freefall'
     $fixture.mode = 'normal'
     function Save-VerifiedFile($Url,$Path,$Digest) {
-        if ($Url -ne 'https://github.com/walidboulanouar/freefall/releases/download/v0.4.0/Freefall-windows-x64.msi' -or
+        if ($Url -ne 'https://github.com/walidboulanouar/freefall/releases/download/v0.6.0/Freefall-windows-x64.msi' -or
             $Path -ne (Join-Path $stage 'Freefall-windows-x64.msi') -or
-            $Digest -ne '39972f71f2ed870af9b9c4f12fdcd9abbec37e97490f968da7843c863069cb99') {
+            $Digest -ne '6795e48baee6554bd25886a5c4e91b0bb867da5b51d295b5095bde0b54660b4a') {
             throw 'Unexpected Freefall source'
         }
         $fixture.downloads++
@@ -146,7 +148,7 @@ try {
         if ($fixture.mode -eq 'failed') { return @{ ExitCode=1603 } }
         $folder = if ($fixture.mode -eq 'flat') { 'Freefall' } else { 'PFiles64/Freefall' }
         $tree = Join-Path $image $folder
-        $version = if ($fixture.mode -eq 'stale') { '0.3.2' } else { '0.4.0' }
+        $version = if ($fixture.mode -eq 'stale') { '0.5.0' } else { '0.6.0' }
         New-FreefallTree $tree $version
         if ($fixture.mode -eq 'bad') { [IO.File]::WriteAllText((Join-Path $tree 'bin/freefall-windows.exe'), 'changed') }
         if ($fixture.mode -eq 'race') { [IO.File]::WriteAllText((Join-Path $private 'user.txt'), 'keep') }
@@ -167,7 +169,7 @@ try {
         Install-Freefall
         Install-Freefall
         Install-Freefall -Upgrade
-        if ($fixture.downloads -ne 1 -or (Get-FreefallVersion $private) -ne '0.4.0') { throw 'Freefall initial install or idempotence' }
+        if ($fixture.downloads -ne 1 -or (Get-FreefallVersion $private) -ne '0.6.0') { throw 'Freefall initial install or idempotence' }
         [IO.Directory]::Move($private, (Join-Path $root 'saved-private'))
         New-FreefallTree $private '0.3.0'
         Install-Freefall
@@ -190,10 +192,10 @@ try {
         Install-Freefall -Upgrade
         $copies = @(Get-ChildItem -LiteralPath $parent -Filter 'Freefall-backup-0.3.0-*')
         if ($fixture.downloads -ne 6 -or $copies.Count -ne 1 -or (Get-FreefallVersion $copies[0].FullName) -ne '0.3.0' -or
-            (Get-FreefallVersion $private) -ne '0.4.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+            (Get-FreefallVersion $private) -ne '0.6.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
             throw 'Freefall upgrade, backup or settings'
         }
-        foreach ($previous in '0.3.1','0.3.2') {
+        foreach ($previous in '0.3.1','0.3.2','0.4.0','0.5.0') {
             [IO.Directory]::Move($private, (Join-Path $root "before-$previous"))
             New-FreefallTree $private $previous
             $downloads = $fixture.downloads
@@ -206,11 +208,11 @@ try {
             $newCopies = @(Get-ChildItem -LiteralPath $parent -Filter "Freefall-backup-$previous-*")
             if ($fixture.downloads -ne ($downloads + 1) -or $newCopies.Count -ne 1 -or
                 (Get-FreefallVersion $newCopies[0].FullName) -ne $previous -or
-                (Get-FreefallVersion $private) -ne '0.4.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
+                (Get-FreefallVersion $private) -ne '0.6.0' -or (Get-FileHash -LiteralPath $settings).Hash -ne $before) {
                 throw "Freefall $previous upgrade, repeat or settings"
             }
         }
-        foreach ($previous in '0.3.0','0.3.1','0.3.2') {
+        foreach ($previous in '0.3.0','0.3.1','0.3.2','0.4.0','0.5.0') {
             $saved = @(Get-ChildItem -LiteralPath $parent -Filter "Freefall-backup-$previous-*")
             if ($saved.Count -ne 1 -or (Get-FreefallVersion $saved[0].FullName) -ne $previous) {
                 throw "Missing, duplicate or modified backup of $previous"

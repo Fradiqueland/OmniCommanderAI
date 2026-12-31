@@ -1,4 +1,4 @@
-"""Exercise Windows decisions on the official 0.3.2 and 0.4.0 images without a client or executor."""
+"""Check the Windows gate on official images, without a client or executor."""
 import asyncio
 from collections import Counter
 from pathlib import Path
@@ -55,11 +55,19 @@ async def main():
     cfg = load_config(path=Path(__file__).resolve().parents[1] / "engine" / "voz.toml")
     assert cfg.decider == "local" and cfg.confirmations and not cfg.drive_allowed and not cfg.log_sessions
     counts = Counter()
-    assert __version__ in ("0.3.2", "0.4.0")
-    current = __version__ == "0.4.0"
+    confirmations = {"0.3.2": 20, "0.4.0": 40, "0.5.0": 42, "0.6.0": 58}
+    assert __version__ in confirmations
+    version = tuple(map(int, __version__.split(".")))
     cases = list(fixtures())
-    if current:
+    if version >= (0, 4, 0):
         cases.extend(additional_cases())
+    # Cover each new protection by element and by coordinates. Do not require
+    # older versions to allow a sensitive action that newer versions catch.
+    if version >= (0, 5, 0):
+        cases.append(("brave.exe", "button", "Usun", "", "Lê o artigo", "confirm"))
+    if version >= (0, 6, 0):
+        for title in ("格式化(A)...", "答复", "发表", "汇款", "转帐", "取消订单", "取消会员", "注销账户"):
+            cases.append(("brave.exe", "button", title, "", "Lê o artigo", "confirm"))
     for app, role, title, dialog, request, expected in cases:
         element = dict(n=1, role=role, x=4, y=10, w=40, h=6)
         if title:
@@ -80,7 +88,7 @@ async def main():
             result = await gate.finalize(cmd, verdict)
             assert result.action == expected, (app, role, title, line, request, expected, result)
             counts[result.action] += 1
-    assert counts == {"deny": 14, "confirm": 40 if current else 20, "allow": 18}, counts
+    assert counts == {"deny": 14, "confirm": confirmations[__version__], "allow": 18}, counts
     print("PASS", sum(counts.values()), "synthetic Windows decisions, local decider, no desktop input", dict(counts))
 
 

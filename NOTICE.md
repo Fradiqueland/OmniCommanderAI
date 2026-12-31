@@ -2,7 +2,7 @@
 
 O OmniCommander AI integra o trabalho anterior do Freefall Voz através do código de ditado, deteção de janelas, ligação ao Codex e proteção de cliques. Usa interfaces dos seguintes projetos externos.
 
-- [Freefall](https://github.com/walidboulanouar/freefall), [licença MIT](https://github.com/walidboulanouar/freefall/blob/v0.4.0/LICENSE). Copyright (c) 2026 Freefall contributors. O executável Windows e o pacote Python vêm da instalação externa ou da imagem privada do MSI oficial.
+- [Freefall](https://github.com/walidboulanouar/freefall), [licença MIT](https://github.com/walidboulanouar/freefall/blob/v0.6.0/LICENSE). Copyright (c) 2026 Freefall contributors. O executável Windows e o pacote Python vêm da instalação externa ou da imagem privada do MSI oficial.
 - [DesktopCommanderMCP](https://github.com/wonderwhy-er/DesktopCommanderMCP), [licença MIT](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE). Copyright (c) 2024-2025 Eduard Ruzga and Desktop Commander Contributors. O servidor Node é opcional. O serviço alojado Remote Desktop Commander é operado separadamente.
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [Whisper](https://github.com/openai/whisper) e [Silero VAD](https://github.com/snakers4/silero-vad) são dependências opcionais de voz. Consulta os avisos e as licenças de cada distribuição antes de redistribuir bibliotecas ou modelos.
 - Windows, Codex, ChatGPT, Brave e os restantes nomes de produtos pertencem aos respetivos titulares. Este projeto é uma integração independente.

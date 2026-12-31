@@ -2,7 +2,7 @@
 # The native loader uses Windows' known local application data folder.
 # Run only on a disposable GitHub-hosted Windows runner with no voice profile.
 [CmdletBinding()]
-param()
+param([switch]$CompareStt)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
     ![Environment]::Is64BitProcess -or [Environment]::OSVersion.Platform -ne 'Win32NT') {
@@ -42,7 +42,9 @@ try {
     $source = 'https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/pt/pt_PT/tug%C3%A3o/medium/pt_PT-tug%C3%A3o-medium.onnx'
     Save-VerifiedFile $source (Join-Path $temp 'pt.onnx') 'f90d87efaa88ba0d24018f7e74a0ea3feeddeb407bf46332322a3824e9451219'
     Save-VerifiedFile ($source + '.json') (Join-Path $temp 'pt.onnx.json') '511b014b3baeeb7dabc0c96b35ebdc1a039e9436f6912ec94cd85e6a7a6a533e'
-    & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'voice_samples.py') $temp
+    $modes = @()
+    if ($CompareStt) { $modes += '--compare' }
+    & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'voice_samples.py') $temp @modes
     if ($LASTEXITCODE) { throw 'Synthetic audio generation failed' }
 
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -53,6 +55,7 @@ try {
     $details = Join-Path $temp 'native.log'
     $summary = Join-Path $temp 'results.log'
     $arguments = '"{0}" "{1}" "{2}"' -f (Join-Path $portable 'OmniCommanderAI.exe'),$voice,$temp
+    if ($CompareStt) { $arguments += ' --compare' }
     $process = Start-Process -FilePath $probe -ArgumentList $arguments -PassThru -Wait -NoNewWindow -RedirectStandardError $details -RedirectStandardOutput $summary
     Get-Content -LiteralPath $summary
     if ($process.ExitCode) {
@@ -72,6 +75,18 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($browserZip, $browser)
     & (Join-Path $engine 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'brave_windows.py') (Join-Path $browser 'brave.exe') $summary
     if ($LASTEXITCODE) { throw 'Brave integration checks failed' }
+
+    if ($CompareStt) {
+        # Optional CPython 3.13 wheels beside the fixtures, separate from the
+        # speech generator (3.12), the MSI image and the OmniCommander package.
+        $extra = Join-Path $PSScriptRoot 'voice-parakeet.txt'
+        & $python -I -m pip --isolated --disable-pip-version-check install --no-cache-dir --no-compile --only-binary=:all: --index-url https://pypi.org/simple --require-hashes --platform win_amd64 --implementation cp --python-version 3.13 --abi cp313 --target (Join-Path $temp 'stt') -r $extra
+        if ($LASTEXITCODE) { throw 'Failed to verify Freefall local-stt wheels' }
+        & (Join-Path $engine 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'voice_parakeet.py') $temp
+        if ($LASTEXITCODE) { throw 'Local model comparison failed' }
+        & $probe (Join-Path $portable 'OmniCommanderAI.exe') $voice $temp --score
+        if ($LASTEXITCODE) { throw 'Unexpected classification with Parakeet v3' }
+    }
 } finally {
     $env:LOCALAPPDATA = $previousLocal
     [Net.ServicePointManager]::SecurityProtocol = $previousTls

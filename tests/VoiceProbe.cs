@@ -97,45 +97,60 @@ static class VoiceProbe {
         append = audio.GetMethod("Append", BindingFlags.Instance | BindingFlags.NonPublic);
         Check(String.Equals((string)motor.GetField("root", Static).GetValue(null), args[1],
                             StringComparison.OrdinalIgnoreCase), "Unexpected voice runtime path");
-        var files = Directory.GetFiles(args[2], "*.pcm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        bool export = args.Length == 4 && args[3] == "--compare";
+        bool score = args.Length == 4 && args[3] == "--score";
+        Check(args.Length == 3 || export || score, "Unexpected voice test mode");
         var before = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f).ToArray();
+        Measure(args[1], args[2], false, export, score);
+        if (export || score) Measure(args[1], Path.Combine(args[2], "extra"), true, export, score);
+        var after = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f);
+        Check(before.SequenceEqual(after), "Unexpected voice output files");
+        if (!score) Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation, no output files in voice module");
+    }
+    static void Measure(string root, string folder, bool extra, bool export, bool score) {
+        var files = Directory.GetFiles(folder, "*.pcm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        string prefix = (score ? "Parakeet " : "") + (extra ? "pt-PT-extra" : "pt-PT");
         string[] expected = { "azul", "vermelho", "verde", "stop", "azul", "vermelho", "verde",
                               "stop", "azul", "vermelho", "verde", "stop", "none", "none" };
+        if (extra) expected = expected.Concat(Enumerable.Repeat("none", 4)).ToArray();
         Check(files.Length == expected.Length, "Unexpected sample count");
         int clicks = 0, stops = 0, wrong = 0, errors = 0;
         for (int i = 0; i < files.Length; i++) {
             Check(Path.GetFileName(files[i]) == i.ToString("D2") + "-" + expected[i] + ".pcm", "Fixture order");
-            var pcm = File.ReadAllBytes(files[i]);
-            var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
-            if (i == 0) {
-                CompareOutput(wav, args[1], false, false);
-                CompareOutput(wav, args[1], true, true);
-                CompareOutput(wav, args[1], true, false);
-                Cancel(wav);
-            }
-            foreach (int pause in new[] { 800, 2000, 3000 }) {
-                Check(wav.SequenceEqual(Capture(pcm, pause, i == 0 ? 65 : 1)), "Pause changed recorded audio");
-            }
             string actual;
-            try { actual = Classify((string)Engine("Dictate", wav)); }
-            catch (TargetInvocationException) {
-                errors++;
-                Console.WriteLine("pt-PT {0:D2} transcription failed", i);
-                continue;
+            if (score) {
+                actual = Classify(File.ReadAllText(files[i] + ".txt"));
+            } else {
+                var pcm = File.ReadAllBytes(files[i]);
+                var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
+                if (i == 0 && !extra) {
+                    CompareOutput(wav, root, false, false);
+                    CompareOutput(wav, root, true, true);
+                    CompareOutput(wav, root, true, false);
+                    Cancel(wav);
+                }
+                foreach (int pause in new[] { 800, 2000, 3000 }) {
+                    Check(wav.SequenceEqual(Capture(pcm, pause, i == 0 ? 65 : 1)), "Pause changed recorded audio");
+                }
+                // Export only the synthetic, post-VAD fixtures into the temporary test folder.
+                if (export) File.WriteAllBytes(files[i] + ".wav", wav);
+                try { actual = Classify((string)Engine("Dictate", wav)); }
+                catch (TargetInvocationException) {
+                    errors++;
+                    Console.WriteLine("{0} {1:D2} transcription failed", prefix, i);
+                    continue;
+                }
             }
-            if (actual == "stop") Engine("Stop");
+            if (actual == "stop" && !score) Engine("Stop");
             if (actual != "none") {
                 if (actual != expected[i]) wrong++;
                 else if (actual == "stop") stops++;
                 else clicks++;
             }
-            Console.WriteLine("pt-PT {0:D2} expected {1} detected {2}", i, expected[i], actual);
+            Console.WriteLine("{0} {1:D2} expected {2} detected {3}", prefix, i, expected[i], actual);
         }
-        var after = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f);
-        Check(before.SequenceEqual(after), "Unexpected voice output files");
         Check(errors == 0, "Transcription failures: " + errors);
-        Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation, no output files");
-        Console.WriteLine("pt-PT matched targets {0}/9, stops {1}/3, unexpected targets or stops {2}", clicks, stops, wrong);
+        Console.WriteLine("{0} matched targets {1}/9, stops {2}/3, unexpected targets or stops {3}", prefix, clicks, stops, wrong);
         Check(wrong == 0, "Unexpected target or stop in synthetic voice test");
         if (clicks != 9 || stops != 3)
             Console.WriteLine("::warning::Incomplete PT-PT recognition. Review missed commands before integration.");

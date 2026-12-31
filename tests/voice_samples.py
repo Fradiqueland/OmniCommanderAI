@@ -20,10 +20,25 @@ def phrases():
     yield "none", "Escreve terminar conversa no documento."
 
 
-def main(folder):
-    onnxruntime.set_seed(27)
+def extra_phrases():
+    for stem, stop in (
+        ("Carrega no botão", "Termine a conversa."),
+        ("Prima o botão", "Terminar a conversa."),
+        ("Por favor, carrega na palavra", "Por favor, terminar a conversa."),
+    ):
+        for color in ("azul", "vermelho", "verde"):
+            yield color, f"{stem} {color}."
+        yield "stop", stop
+    for sentence in ("Não carregues no botão azul.", "Ainda não terminei a conversa.",
+                     "O botão vermelho aparece nesta página.", "Escreve a palavra verde no texto.",
+                     "Vou parar depois de abrir o ficheiro.", "Por favor, não cliques na palavra azul."):
+        yield "none", sentence
+
+
+def generate(folder, destination, labels, seed):
+    onnxruntime.set_seed(seed)
     voice = PiperVoice.load(folder / "pt.onnx", download_dir=folder)
-    for index, (expected, text) in enumerate(phrases()):
+    for index, (expected, text) in enumerate(labels):
         chunks = list(voice.synthesize(text))
         assert chunks and all(c.sample_channels == 1 and c.sample_rate == 22050 for c in chunks)
         samples = np.concatenate([c.audio_float_array.ravel() for c in chunks])
@@ -32,8 +47,12 @@ def main(folder):
         linear = np.interp(timeline, np.arange(len(samples)), samples)
         pcm = np.rint(np.clip(linear, -1, 1) * 32767).astype("<i2")
         assert 4000 <= len(pcm) <= 160000 and np.isfinite(linear).all()
-        (folder / f"{index:02d}-{expected}.pcm").write_bytes(pcm.tobytes())
+        (destination / f"{index:02d}-{expected}.pcm").write_bytes(pcm.tobytes())
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    base = Path(sys.argv[1])
+    generate(base, base, phrases(), 27)
+    if sys.argv[2:] == ["--compare"]:
+        (base / "extra").mkdir()
+        generate(base, base / "extra", extra_phrases(), 103)

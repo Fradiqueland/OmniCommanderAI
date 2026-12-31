@@ -14,6 +14,10 @@ on:
         description: 'Medir o ditado em português de Portugal e testar cliques numa página de ensaio do Brave'
         type: boolean
         default: false
+      compare_stt:
+        description: 'Incluir o ensaio de voz e comparar o Whisper com o Parakeet v3 do Freefall em 32 frases sintéticas (mais de 670 MB)'
+        type: boolean
+        default: false
   push:
     branches: [main]
 permissions:
@@ -37,9 +41,11 @@ jobs:
         shell: powershell
         run: .\tests\Freefall.Image.Tests.ps1
       - name: Medir a voz em português e testar o Brave em Windows
-        if: github.event_name == 'workflow_dispatch' && inputs.voice_pt
+        if: github.event_name == 'workflow_dispatch' && (inputs.voice_pt || inputs.compare_stt)
         shell: powershell
-        run: .\tests\Voice.Windows.Tests.ps1
+        env:
+          COMPARE_STT: ${{ inputs.compare_stt }}
+        run: .\tests\Voice.Windows.Tests.ps1 -CompareStt:($env:COMPARE_STT -eq 'true')
       - name: Testar o pacote completo em pastas temporárias
         if: github.event_name == 'workflow_dispatch' && inputs.full_modules
         shell: powershell

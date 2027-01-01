@@ -15,17 +15,20 @@ A versão é uma pré-visualização. A primeira tabela regista os ensaios origi
 
 ## Revisão dos módulos
 
-### Freefall 0.6.0 e Desktop Commander MCP 0.3.9 · 31 de dezembro de 2026
+### Freefall 0.6.0 e Desktop Commander MCP 0.3.9 · 1 de janeiro de 2027
 
-A proposta atualiza os motores da pré-visualização modular 0.1.0. O ramo principal usa Freefall 0.3.0 e Desktop Commander MCP 0.3.7. A [preparação](modules.md) mantém as instalações existentes. A troca de um motor privado exige um pedido explícito e guarda uma cópia.
+**Manter a proposta em rascunho.** Os módulos passaram os testes de instalação e comunicação. O ditado ainda falha em ordens de paragem. Usa **Parar** e mantém **Executar após ditado** desmarcado até validares o reconhecimento.
+
+Esta revisão abrange a pré-visualização modular 0.1.0. A [versão de partida](https://github.com/Fradiqueland/OmniCommanderAI/blob/b7b017f3e77bb49f8d741f4ffc17fe12a26051bb/scripts/Modules.ps1) usa o Freefall 0.3.0 e o Desktop Commander MCP 0.3.7. A [preparação](modules.md) mantém as instalações existentes. A troca de um motor privado exige um pedido explícito e guarda uma cópia. As edições autónomas ficam fora desta proposta.
 
 #### Alterações e riscos
 
 - O [Freefall 0.5.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.5.0) passa a registar consentimento por fornecedor e origem. Envia alterações mais compactas da árvore de acessibilidade e verifica mais resultados antes de concluir uma tarefa. A primeira utilização de uma combinação nova pode exigir consentimento.
-- O [Freefall 0.6.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.6.0) melhora a validação de endereços e de ficheiros JSON, o tratamento de interrupções nas respostas e as confirmações em mais idiomas. As medições publicadas em macOS e o novo diálogo de aprovação da interface gráfica não demonstram o tempo de resposta do cliente de voz no Windows. Passaram os testes oficiais da [0.5.0](https://github.com/walidboulanouar/freefall/actions/runs/52692099115) e da [0.6.0](https://github.com/walidboulanouar/freefall/actions/runs/52792559207).
+- O [Freefall 0.6.0](https://github.com/walidboulanouar/freefall/releases/tag/v0.6.0) melhora a validação de endereços e de ficheiros JSON, o tratamento de interrupções nas respostas e as confirmações em mais idiomas. As medições publicadas em macOS e o novo diálogo de aprovação da interface gráfica não demonstram o tempo de resposta do cliente de voz no Windows. Nos ensaios oficiais da [0.5.0](https://github.com/walidboulanouar/freefall/actions/runs/52692099115) e da [0.6.0](https://github.com/walidboulanouar/freefall/actions/runs/52792559207), passaram 16 trabalhos por revisão, incluindo Python e Rust no Windows. Em ambas, o fluxo omitiu a revisão de dependências.
 - A adaptação de «Abre» aplica a [verificação do destino](https://github.com/walidboulanouar/freefall/blob/v0.6.0/src/freefall/brain/done_state.py) apenas à versão 0.6.0. O planeador recebe a ordem original. A comparação do domínio e caminho depende dos dados de acessibilidade e não valida todos os componentes do URL. O modo de simulação permanece inalterado. Mantêm-se as confirmações e os limites à janela escolhida.
 - O [Desktop Commander MCP 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/releases/tag/v0.3.9) continua estável no [npm](https://www.npmjs.com/package/@wonderwhy-er/desktop-commander/v/0.3.9). A etiqueta e o pacote indicam a mesma revisão, `71c34b2b79521643f6fbc40f9ee6bf831f03f796`. [Desde a 0.3.7](https://github.com/wonderwhy-er/DesktopCommanderMCP/compare/v0.3.7...v0.3.9), o canal remoto após uma reversão respeita a indicação do servidor, com recurso a Broadcast na ausência dessa indicação. O OmniCommander usa o servidor local. O npm pode resolver dependências indiretas diferentes e o servidor pode obter o Chrome para PDF.
 - O [Freefall](https://github.com/walidboulanouar/freefall/blob/v0.6.0/LICENSE) e o [Desktop Commander MCP](https://github.com/wonderwhy-er/DesktopCommanderMCP/blob/v0.3.9/LICENSE) mantêm a licença MIT. A redistribuição de código requer a preservação dos avisos. Os modelos, serviços alojados e restantes dependências têm termos próprios. Ver [avisos](../NOTICE.md).
+- Com o Node.js 24.24.0 e o npm 11.21.3, as duas resoluções de teste para Windows x64 (`--package-lock-only --ignore-scripts --os=win32 --cpu=x64`) coincidiram nas dependências indiretas, incluindo seis versões distintas marcadas como obsoletas. A licença de [buffers 0.1.1](https://registry.npmjs.org/buffers/0.1.1) está por esclarecer. Este resultado descreve a resolução do dia. O instalador não fixa a árvore inteira de dependências.
 
 #### Integridade dos ficheiros
 
@@ -38,15 +41,69 @@ Verificámos os seis MSI oficiais x64 com as somas da publicação e os metadado
 
 Os 149 e 151 ficheiros Python coincidiram com o código publicado nas revisões [0.5.0](https://github.com/walidboulanouar/freefall/tree/548a00995765f6f5c8c3d8b6a3b9ddf98026ba88/src/freefall) e [0.6.0](https://github.com/walidboulanouar/freefall/tree/fa158a33c32015ba89e0bc81e23e38678ca09824/src/freefall), respetivamente, após normalizar os finais de linha. Para o npm 0.3.9, confirmámos o SHA-512, a assinatura, a [proveniência](https://registry.npmjs.org/-/npm/v1/attestations/@wonderwhy-er%2Fdesktop-commander@0.3.9) e o resumo dos 313 ficheiros de `package.json` e `dist`.
 
+Nas seis imagens, as 35 distribuições Python que acompanham o Freefall indicaram as mesmas versões e licenças. Entre os pacotes do Desktop Commander 0.3.7 e 0.3.9 mudaram 9 dos 313 ficheiros verificados. Como `dist/index.js` se manteve igual, comparar só esse ficheiro não distinguiria as duas versões.
+
 #### Ensaios em ambiente isolado
+
+O [primeiro teste do MCP instalado](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52872739231) revelou que a deteção do cliente por PowerShell podia exceder o tempo disponível. O adaptador passou a consultar as ligações locais e o processo da sessão do Windows através do módulo `_wmi` do Python incluído no Freefall. A [repetição no Windows](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/52876947341) passou. Antes de enviar um pedido pelo canal privado, o adaptador volta a conferir a sessão e o processo.
+
+Na [execução completa do ramo](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/53062801483), o Windows Server 2022 compilou a [revisão adc6fc8](https://github.com/Fradiqueland/OmniCommanderAI/commit/adc6fc89fe8a0a0d2e710b3a48e304f7d2d1d329). Depois de obter o artefacto, verificámos os SHA-256 do arquivo exterior, do ZIP e do executável x64. Os 13 ficheiros auxiliares coincidiram com os da revisão após normalizar as quebras de linha. O SHA-256 do ZIP desta execução é `0e28e65296578ba59eee251e3f6ff5c311fdbfb33aaecfd315152a4c56975ade`.
 
 | Área | Resultado e limites |
 | --- | --- |
-| MCP | Nas seis versões do Freefall o servidor 0.3.9 e o OmniCommander mantiveram as mesmas 36 ferramentas e esquemas. Passaram as operações com acentos, a recusa fora da pasta de teste, a paragem e a retoma com uma imagem nova. A pesquisa encontrou o alvo em 4 096 ficheiros. |
+| Instalação | O Windows extraiu as imagens com `msiexec /a` e confirmou as cinco migrações de 0.3.0, 0.3.1, 0.3.2, 0.4.0 e 0.5.0 para 0.6.0. A preparação de raiz criou os três módulos. Numa segunda instalação, preservou o npm 0.3.7 até ao pedido de troca para 0.3.9. Cada migração criou uma cópia, manteve as preferências e não se repetiu na segunda chamada. Passaram dez cenários de atualização da aplicação com componentes de teste. |
+| MCP em Windows | O executável instalado enumerou 36 ferramentas, leu e escreveu texto com acentos e recusou uma leitura fora da pasta de ensaio. O teste usou caminhos explícitos dos motores. A deteção identificou um cliente simulado, recusou dois em simultâneo, ignorou um programa diferente e reconheceu a desconexão. Sem cliente, o acesso automático ao ambiente de trabalho permaneceu desligado. |
+| MCP em Linux | Com os seis motores do Freefall e o servidor 0.3.9, o executável conservou os nomes e esquemas de 36 ferramentas, uma do OmniCommander, dez do Freefall e 25 do Desktop Commander. O teste substituiu a deteção de processos Windows por uma sessão local sintética. Cancelou uma tarefa, recusou dados antigos e retomou com uma imagem nova. A pesquisa encontrou o alvo em 4 096 ficheiros. A contagem não certifica todas as operações. |
 | Codex | O transporte simulado confirmou que o modo herdado omite o modelo e o esforço de raciocínio. As opções explícitas passaram. Após uma falha simulada, o fornecedor rejeitou uma resposta incompleta, ignorou uma entrega duplicada e conservou duas ordens iguais com identificadores distintos. Não foi usada uma conta real. |
 | Confirmações | Na 0.6.0, as 90 decisões sintéticas com as regras do Windows deram 14 recusas, 58 pedidos de confirmação e 18 autorizações. Os 74 casos na 0.5.0 e os 72 na 0.4.0 também passaram. |
 | Navegação | Com «Abre», a verificação isolada rejeitou 7 de 7 destinos errados, antes 0 de 7. Aceitou as 5 variantes válidas. O teste usa uma barra de endereços sintética. No Brave isolado, os três cliques seguidos por coordenadas e os três por elemento chegaram uma vez cada. |
-| Voz | Em Linux, com áudio sintético de Portugal, o ensaio reconheceu 5 de 9 ordens de clique, 3 de 3 paragens e nenhum dos 2 exemplos de controlo como comando. Seis variantes de contexto e oito de áudio não melhoraram o resultado. Mantivemos os parâmetros atuais. |
+| Resultado do clique | O cliente oficial do Windows em modo `--fake` acusou a receção de um clique numa página imóvel. A aplicação manteve o resultado por confirmar. Com o verificador local sem acesso ao efeito, só um recibo da mesma sessão e ordem pode permitir retomar o ditado no Brave. Uma recusa, a paragem ou um plano pendente impedem a retoma por essa via. |
+
+Os [testes publicados pelo Freefall 0.6.0](https://github.com/walidboulanouar/freefall/tree/v0.6.0/tests) correram em Linux sem acesso à rede externa. De 18 026 casos distintos, passaram 17 951 e ficaram de fora 75, sobretudo por exigirem outra plataforma, listas de controlo de acesso ou dados ausentes da exportação pública. Dois testes de tempo limite falharam inicialmente por faltar `sleep` no ambiente de ensaio. Passaram após corrigir o ambiente e repetir todo o grupo afetado.
+
+Repetimos 493 casos de voz, Codex, MCP e verificação de resultados. Houve 478 êxitos e 15 omissões já incluídos no total. Sete casos de espera por uma página, leitura de JSON e limites de tempo passaram em cinco repetições. Os [resultados oficiais em Windows](https://github.com/walidboulanouar/freefall/actions/runs/52792559207/job/163409304674) registam 17 791 êxitos e 233 omissões na bateria Python do Freefall.
+
+No [Desktop Commander 0.3.9](https://github.com/wonderwhy-er/DesktopCommanderMCP/tree/v0.3.9/test) passaram os 40 testes de MQTT com serviços locais de ensaio. Passaram também 16 ficheiros de teste de leitura, movimentação e pesquisa. Um cenário interno de mudança entre volumes requer um disco de teste em macOS e foi omitido. No ensaio MCP, os 40 processos curtos devolveram o texto esperado tanto na resposta inicial como na leitura explícita. O serviço remoto alojado não foi ativado.
+
+#### Voz e Brave
+
+O [gerador de voz](../tests/voice_samples.py) usa a voz sintética portuguesa Tugão. O [ensaio](../tests/VoiceProbe.cs) passa o áudio pelo detetor da aplicação sem abrir o microfone. Mede separadamente a deteção de uma única cor num pedido de clique e a identificação de uma ordem de paragem. Uma frase sem cor detetada pode continuar a ser um pedido válido para o planeador. O ensaio não envia essas frases ao fornecedor.
+
+**Windows x64.** Na [validação com 128 amostras por motor](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/53062801483/job/164311607749), o ditado suportou 65 segundos de silêncio, quatro durações da pausa e cancelamento durante a transcrição. Conseguiu transcrever de novo após a interrupção. O cancelamento manual funcionou mesmo quando o reconhecimento das frases de paragem ficou incompleto.
+
+| Motor | Alvos nas 32 amostras | Paragens nas 32 amostras | Alvos a três ritmos | Paragens a três ritmos |
+| --- | ---: | ---: | ---: | ---: |
+| Whisper Base do OmniCommander | 5/18 | 3/6 | 9/54 | 2/18 |
+| Parakeet v3 experimental | 12/18 | 6/6 | 33/54 | 9/18 |
+
+**Risco de execução automática.** Das 24 ordens de paragem, o Whisper Base reconheceu 5. A aplicação reteve 3 para revisão local por mencionarem o microfone. As outras 16 podiam chegar ao planeador. Com o Parakeet, 15 foram reconhecidas e 9 podiam chegar ao planeador. Não executámos os textos mal reconhecidos. O diagnóstico não detetou outro alvo nem outra paragem nas 32 amostras de controlo de cada motor.
+
+Na [página de ensaio do Brave 1.101.68](../tests/brave_windows.py), repetimos os primeiros 14 exemplos. Os três acertos do Whisper foram azul, verde e azul. O Parakeet completou duas das três séries azul, vermelho, verde e paragem, sem misturar frases de séries diferentes. No [ensaio anterior](https://github.com/Fradiqueland/OmniCommanderAI/actions/runs/53061702653), completou uma série. O teste associa as cores reconhecidas aos botões da página. A seleção visual pelo modelo continua por testar.
+
+O carregamento do Parakeet demorou 2,96 segundos. A mediana da transcrição com o modelo já carregado foi de 423 ms nas primeiras 32 gravações e 390 ms nas restantes. Os tempos excluem a pausa de fim de fala, o arranque da aplicação e a execução no navegador. O modelo funciona aqui num processo de comparação separado.
+
+**Linux.** Para comparar quatro motores, usámos o mesmo conjunto sintético de 32 amostras e um conjunto adicional de 32 frases a três ritmos. Este último tem 54 pedidos de clique, 18 paragens e 24 negações ou menções. Nas 128 gravações, o áudio enviado para transcrição continha todos os bytes do sinal sintético. O recorte da pausa preservou o início das três amostras de «Desliga o microfone».
+
+| Motor | Alvos nas 32 amostras | Paragens nas 32 amostras | Alvos a três ritmos | Paragens a três ritmos |
+| --- | ---: | ---: | ---: | ---: |
+| Whisper Base do OmniCommander | 6/18 | 4/6 | 9/54 | 0/18 |
+| Parakeet v3 | 13/18 | 5/6 | 34/54 | 6/18 |
+| Whisper Small | 7/18 | 3/6 | 12/54 | 7/18 |
+| Whisper Large v3 Turbo | 11/18 | 5/6 | 34/54 | 11/18 |
+
+O Whisper Base devolveu «Liga o microfone» numa das gravações. A proteção local reteve as três variantes mal transcritas desta ordem. **Outras 15 tentativas de paragem podiam seguir para o planeador em modo automático.** A revisão local não corrige o áudio nem reconhece palavras omitidas. Em nenhuma das 32 amostras de controlo o classificador detetou um alvo ou uma paragem, mas isso não garante a interpretação das negações pelo fornecedor.
+
+Entre as 96 séries dos quatro motores, 15 continham as três cores pela ordem certa e a paragem. Reproduzimos só essas séries com o Freefall 0.6.0, um fornecedor simulado e botões que mudavam de posição na mesma página do Brave. As 45 ativações chegaram uma vez cada. Os 45 recibos correspondiam às ordens. O leitor de recibos rejeitou os 180 casos com outra sessão, outra ordem, recusa ou cancelamento. O verificador local manteve o efeito dos cliques por confirmar.
+
+**Segunda voz em Linux.** Usámos a voz portuguesa `pt` do eSpeak NG incluído no Piper 1.9.2, com as mesmas 64 frases, uma vez cada. O Whisper Base identificou 8 dos 36 alvos e o Parakeet identificou 19. Ambos reconheceram apenas 1 das 12 paragens. Nos 16 exemplos de controlo, o classificador não detetou cliques com cor nem paragens. Esta voz sintética tem acústica diferente da voz Tugão. Os resultados não permitem estimar o desempenho com uma pessoa ao microfone.
+
+**Decisão sobre o modelo.** Mantemos o Whisper Base e as preferências existentes. Os três modelos de comparação constam da [lista do Freefall 0.6.0](https://github.com/walidboulanouar/freefall/blob/v0.6.0/src/freefall/audio/local_speech.py). Foram verificados os ficheiros das revisões indicadas nessa lista. O Parakeet acrescentaria cerca de 670 MB de modelos e o Turbo cerca de 1,09 GB, antes das dependências. Ambos perderam paragens. O ZIP não inclui modelos de comparação.
+
+#### Repetir a validação
+
+Num executor Windows x64 descartável do GitHub, executar o [fluxo Windows x64](../.github/workflows/windows.yml) no ramo da proposta. Ativar `freefall_images` para as seis imagens e as cinco migrações, `full_modules` para a instalação e o MCP, e `voice_pt` para os 14 exemplos iniciais e o Brave. Com `compare_stt`, o fluxo inclui o ensaio de voz, os outros 18 exemplos e mais 32 frases a três ritmos. A comparação transfere mais de 670 MB e usa a mesma gravação sintética após a deteção de fala para os dois motores. Os modelos de teste ficam fora do ZIP.
+
+**Antes de integrar**, rever os avisos de reconhecimento mesmo com o fluxo a verde. Repetir as ordens de paragem e as negações com vozes independentes. Falta validar a cadeia completa com microfone, sinais sonoros, conta de ensaio do Codex, modelo visual e janelas de teste. O ensaio de ligação remota requer um serviço de teste próprio.
 
 ### Histórico do Freefall 0.4.0 e Desktop Commander MCP 0.3.9 · 30 de dezembro de 2026
 
@@ -107,7 +164,7 @@ As séries de Linux usam as bibliotecas locais do whisper.cpp 1.9.2 e áudio sin
 - A pesquisa MCP encontrou o ficheiro certo por nome e conteúdo em 4 096 ficheiros sintéticos. A entrada e a saída de um processo interativo preservaram os acentos. Uma resposta inicial de um processo muito rápido chegou vazia. Em duas séries de 12 e 40 repetições, o texto chegou na resposta inicial e na leitura explícita. Se faltar a saída, usa `read_process_output` com o identificador do processo antes de repetir a operação.
 - O npm assinalou seis dependências obsoletas em Windows e Linux. O [registo de buffers 0.1.1](https://registry.npmjs.org/buffers/0.1.1) omite a licença. Revê os termos de cada componente antes de redistribuir as dependências. O ZIP da aplicação não as inclui.
 
-**Reprodução.** Numa máquina Windows x64 descartável, usa o fluxo `Windows x64` com `freefall_images`, `voice_pt` e `full_modules`. A primeira opção extrai quatro imagens com `msiexec /a` e valida três migrações. A segunda usa o executável do ZIP, áudio sintético e um perfil novo do Brave. A terceira prepara o ZIP de raiz e verifica os módulos e as preferências. Confere o aviso de reconhecimento mesmo que a execução termine com êxito. Faltam validar o percurso completo com microfone, conta de ensaio do Codex, modelo visual e janelas de teste.
+**Reprodução da 0.4.0.** O [fluxo histórico](https://github.com/Fradiqueland/OmniCommanderAI/blob/fa6f27a5c66fb6e416e0c5fff8a02f031415b31d/.github/workflows/windows.yml) usou `freefall_images`, `voice_pt` e `full_modules` num executor Windows x64 descartável. Extraiu quatro imagens com `msiexec /a`, verificou três migrações, mediu a voz sintética com um perfil novo do Brave e preparou os módulos a partir do ZIP. Para a versão atual, consulta as [instruções de reprodução](#repetir-a-validação).
 
 ### Histórico do Freefall 0.3.2 · 27 de dezembro de 2026
 

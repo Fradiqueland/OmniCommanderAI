@@ -36,11 +36,15 @@ O assistente planeia operações locais de listagem, pesquisa, leitura, criaçã
 
 ### Conversa contínua
 
-Com **Executar após ditado** e **Conversa contínua** ativos, a escuta regressa depois de uma tarefa bem-sucedida. A pausa entre frases é configurável. Não há limite de silêncio entre comandos. Uma frase com 30 segundos fica para revisão. A voz direta numa janela autorizada pode executar ações sem novo clique. Os planos combinados mantêm uma confirmação explícita.
+Com **Executar após ditado** e **Conversa contínua** ativos, a escuta regressa depois de uma tarefa bem-sucedida. No Brave, com o Freefall 0.6.0, também pode regressar quando o cliente confirma o envio de um clique e o efeito na página fica por verificar. **Confere a página antes de repetir a ordem.** O OmniCommander mantém a tarefa por confirmar e não avança para outros passos do plano.
+
+A pausa entre frases é configurável. Não há limite de silêncio entre comandos. Uma frase com 30 segundos fica para revisão. A voz direta numa janela autorizada pode executar ações sem novo clique. Os planos combinados mantêm uma confirmação explícita.
 
 O sinal ascendente indica que podes voltar a falar. Diz **«Terminar conversa»** para desligar a escuta. Se os sinais estiverem ativos, ouves o sinal descendente.
 
-**Confirma que a escuta parou.** Se ainda vires **A ouvir**, clica em **Parar**. Nos [ensaios com voz sintética](docs/validation.md#voz-sintética-e-brave-no-windows) houve frases de paragem e pedidos de clique que a aplicação não reconheceu. Antes de ativares **Executar após ditado**, experimenta os teus comandos e lê o texto que aparece.
+Se o texto mencionar o microfone e a aplicação não identificar uma ordem de paragem, a escuta para e o pedido fica no ecrã para revisão. Podes corrigir o texto antes de escolher **Executar**, ou apagá-lo. Esta proteção só se aplica ao ditado.
+
+**Confirma que a escuta parou.** Se ainda vires **A ouvir**, clica em **Parar**. Nos [ensaios com voz sintética](docs/validation.md#voz-e-brave) houve frases de paragem e pedidos de clique que a aplicação não reconheceu. Antes de ativares **Executar após ditado**, experimenta os teus comandos em **Simular** e lê o texto que aparece.
 
 Durante a execução visual podes premir Esc duas vezes. **Parar tarefas** cancela as tarefas locais ativas e revoga a autorização da janela. Não desfaz ações já efetuadas e não controla instâncias MCP iniciadas por outros programas.
 

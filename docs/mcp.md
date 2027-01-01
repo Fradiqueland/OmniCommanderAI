@@ -58,7 +58,11 @@ Estes perfis são modelos de configuração. As versões dos clientes e as regra
 
 ## Diagnóstico avançado
 
-O adaptador usa o Python incluído em `%ProgramFiles%\Freefall\brain\python` e o servidor Python integrado na aplicação. Para o Desktop Commander procura Node.js em `%ProgramFiles%\nodejs` e o pacote `@wonderwhy-er/desktop-commander` em `%LOCALAPPDATA%\OmniCommanderAI\modules\node_modules`, seguido de `%APPDATA%\npm\node_modules`. Uma instalação personalizada pode fornecer caminhos absolutos de confiança no ambiente do cliente.
+O adaptador procura o Python do Freefall primeiro em `%LOCALAPPDATA%\OmniCommanderAI\runtime-freefall\Freefall\brain\python` e depois em `%ProgramFiles%\Freefall\brain\python`. Usa o servidor Python incorporado no OmniCommander. Para o Desktop Commander procura o Node.js privado em `%LOCALAPPDATA%\OmniCommanderAI\node` e depois em `%ProgramFiles%\nodejs`. Procura o pacote `@wonderwhy-er/desktop-commander` em `%LOCALAPPDATA%\OmniCommanderAI\modules\node_modules`, seguido de `%APPDATA%\npm\node_modules`.
+
+Se `freefall_status` indicar que há várias sessões, deixa ativa apenas a que pretendes usar. A deteção cruza o ficheiro de controlo do Freefall com as ligações locais e verifica o processo na mesma sessão do Windows. Se o processo mudar durante a ligação, o adaptador recusa o pedido antes de enviar as credenciais. Em caso de erro, confirma que o cliente e o servidor usam o mesmo Python e que o Windows permite a consulta local. A deteção usa o módulo `_wmi` do CPython incluído nas seis imagens testadas.
+
+Para instalações personalizadas podes indicar caminhos absolutos de confiança no ambiente do cliente.
 
 | Variável | Ficheiro a indicar |
 | --- | --- |

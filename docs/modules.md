@@ -30,6 +30,10 @@ Numa instalação nova, o script descarrega cerca de 157 MB e guarda **159 MB** 
 
 Os três downloads têm SHA-256 fixado no script. O ditado é processado localmente. Quando uma ação visual é enviada ao ChatGPT, o pedido e imagens da aplicação selecionada podem sair do computador.
 
+O ditado continua a usar o Whisper Base. O [ensaio opcional com Parakeet v3](validation.md#voz-e-brave) usa dependências próprias numa máquina de testes. A atualização do Freefall não muda o modelo de voz do OmniCommander.
+
+**Como parar a escuta.** Usa **Parar** ou diz **«Terminar conversa»** e verifica o estado no ecrã. Desmarca **Executar após ditado** para rever cada frase antes de a enviar. Nos testes, o Whisper chegou a trocar «Desliga o microfone» por «Liga o microfone». Por isso, se a transcrição contiver «microfone» ou «microphone» sem uma ordem de paragem reconhecida, o modo automático interrompe a escuta e deixa o pedido para revisão local. Se a própria palavra desaparecer na transcrição, esta proteção pode não ser acionada.
+
 ## Automação visual
 
 ```powershell
@@ -56,6 +60,7 @@ O instalador guarda a cópia anterior em `runtime-freefall\Freefall-backup-<vers
 
 - **Abrir uma página.** Com o Freefall 0.6.0, se disseres «Abre https://example.org/guia», o OmniCommander também pede ao motor que confira o domínio e o caminho antes de dar a tarefa por concluída. A verificação precisa de conseguir identificar a página anterior e ler a nova. Aplica-se a uma ordem simples com um endereço explícito, sem credenciais, porta, parâmetros ou fragmento. Confere sempre o endereço antes de introduzires dados sensíveis.
 - **Escrever e confirmar.** Se o Freefall avisar que não conseguiu verificar o texto, confirma o campo antes de repetir. Se uma etapa exigir autorização, o cliente de voz interrompe o pedido. Algumas etapas anteriores podem já ter terminado. O cliente de linha de comandos pode voltar a pedir consentimento ao mudares de fornecedor ou de servidor.
+- **Dar vários comandos no Brave.** Depois de um pedido de clique único, podes voltar a ouvir o sinal de escuta mesmo que o verificador local não consiga observar o efeito. A aplicação exige que o recibo corresponda à sessão e ao comando, que a janela continue selecionada e que não haja um plano pendente. Se a aplicação indicar que o resultado ficou por confirmar, olha para a página antes de repetir. Um cancelamento, uma recusa ou a perda do recibo impedem esta retoma.
 - **Captura bloqueada.** O OmniCommander distingue as mensagens de privacidade, de políticas do Windows e de sessão incompatível. Mantém as restrições do computador e evita repetir a ordem automaticamente.
 
 O modo de controlo direto do rato e teclado continua desativado. O OmniCommander mantém o modelo e o nível de raciocínio que o Codex aplicar à sessão. Consulta os [resultados e limites dos testes](validation.md#revisão-dos-módulos) antes da atualização.

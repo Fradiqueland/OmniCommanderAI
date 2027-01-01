@@ -9,7 +9,7 @@ import re
 import runpy
 import tempfile
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from freefall import __version__
 from freefall.brain import RunResult
@@ -187,7 +187,7 @@ async def check_stream_recovery(bridge):
     print("PASS Codex failed stream, retry, duplicate delivery and separate identical commands")
 
 
-async def check_clicks(bridge, targets, click, *, count=3, by_element=False):
+async def check_clicks(bridge, targets, click, *, count=3, by_element=False, lose_last=True):
     assert count > 0 and len(targets) == count + 1
     session = NS(clock=SessionClock(), owner=True, local=False, mode="background",
                  id="s_" + "a" * 32, tasks={}, acted=[], action_times=[])
@@ -205,8 +205,8 @@ async def check_clicks(bridge, targets, click, *, count=3, by_element=False):
         pos = cmds[0]["target"]
         received.append((pos["x"], pos["y"]))
         await click(*received[-1])
-        # Lose the acknowledgement for the last delivered click.
-        if session.current != count:
+        # Exercise both a lost final acknowledgement and a complete sequence.
+        if not lose_last or session.current != count:
             return {"ok": True, "at": session.clock.now()}
 
     session.label, session.request = label, request
@@ -232,16 +232,18 @@ async def check_clicks(bridge, targets, click, *, count=3, by_element=False):
                 assert (await sink.execute(cmd, frame)).error
                 break
             first, duplicate = await asyncio.gather(sink.execute(cmd, frame), sink.execute(cmd, frame))
-            assert duplicate.error and bool(first.error) == (i == count)
+            missing = lose_last and i == count
+            assert duplicate.error and bool(first.error) == missing
             if __version__ == "0.6.0":
                 delivered = getattr(session, "_ffv_delivered", None)
-                assert (delivered == (i, session.cmd_id)) == (i != count)
+                assert (delivered == (i, session.cmd_id)) == (not missing)
             assert (await sink.execute(cmd, frame)).error
             if by_element:
                 # Losing an element acknowledgement must not cause a second coordinate click.
                 assert (await sink.execute(point, frame)).error
-    assert received == targets[:count] and len(session.acted) == count - 1
-    print("PASS", count, "consecutive requests, concurrent repeats, lost acknowledgement and stop")
+    assert received == targets[:count] and len(session.acted) == count - int(lose_last)
+    scenario = "lost acknowledgement" if lose_last else "all acknowledged"
+    print("PASS", count, "consecutive requests, concurrent repeats,", scenario, "and stop")
 
 
 async def check_control(work):
@@ -255,6 +257,17 @@ async def check_control(work):
     endpoint = Path(work) / "control.json"
     with patch.dict(os.environ, SystemRoot=os.environ.get("SystemRoot", work)):
         server = runpy.run_path(str(ENGINE / "servidor.py"))
+    with patch.dict(os.environ, LOCALAPPDATA=work):
+        kind = server["_command_kind"]
+        voice = Path(work) / "FreefallVoz" / "ligacao.py"
+        assert kind(f'"Python folder/python.exe" -I -B -u "{voice}" 9876', 9876) == "voz"
+        assert kind(f'python.exe -I -B "{ENGINE / "ligacao.py"}" 9999', 9999) == "voz"
+        assert kind(f'python.exe other.py "{voice}" 9876', 9876) is None
+        assert kind("python.exe -m freefall.cli serve", 8765) == "freefall"
+        assert kind("python.exe -m freefall.cli serve --port=9416", 9416) == "freefall"
+        assert kind("python.exe -m freefall.cli serve --port 9416", 8765) is None
+        assert kind("python.exe -m freefall.cli serve --port 9416 --port 9417", 9416) is None
+        assert kind("python.exe other.py -m freefall.cli serve", 8765) is None
     bridge = server["PrivateBridge"]()
 
     async def finish(_):
@@ -263,7 +276,7 @@ async def check_control(work):
     try:
         async with await _start_windows_control(hub, endpoint) as control:
             port = control.server.sockets[0].getsockname()[1]
-            row = dict(kind="freefall", port=8765, control=port)
+            row = dict(kind="freefall", port=8765, control=port, pid=41)
             with patch.dict(bridge.call.__globals__, active=lambda: row, socket_path=lambda p: endpoint):
                 assert (await server["freefall_status"]())["connected"]
                 assert await bridge.call("tasks") == []
@@ -276,6 +289,21 @@ async def check_control(work):
                         assert "sessão mudou" in str(exc)
                     else:
                         raise AssertionError("Accepted a changed endpoint")
+                # Even a different process reusing the exact same port must receive nothing.
+                writer = NS(get_extra_info=lambda key: ("127.0.0.1", port), write=Mock(),
+                            close=Mock(), wait_closed=AsyncMock())
+                answers = iter((row, dict(row, pid=42)))
+                with patch.dict(bridge.call.__globals__, active=lambda: next(answers)), \
+                        patch.object(bridge, "_open_windows", AsyncMock(return_value=(None, writer, "fixture"))):
+                    try:
+                        await bridge.call("tasks")
+                    except ValueError as exc:
+                        assert "sessão mudou" in str(exc)
+                    else:
+                        raise AssertionError("Accepted a different owner")
+                    writer.write.assert_not_called()
+                    writer.close.assert_called_once()
+                print("PASS Windows command identity and refusal before sending to a changed owner")
                 assert await bridge.call("set_mode", mode="dry-run") == {"mode": "dry-run"}
                 first = session.tasks.add("Primeiro pedido", activate=True)
                 session.current = first.id

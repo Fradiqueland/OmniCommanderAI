@@ -41,6 +41,21 @@ try {
     if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $scriptPath).Hash) {
         throw 'The installed module script differs from the tested source'
     }
+    # Read the installed resources without executing the application entry point.
+    $exe = Join-Path $root 'app\OmniCommanderAI.exe'
+    $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe))
+    $source = Join-Path (Split-Path -Parent $PSScriptRoot) 'engine'
+    foreach ($name in 'servidor.py','ligacao.py','voz.toml') {
+        $stream = $assembly.GetManifestResourceStream($name)
+        if (!$stream) { throw "Missing installed resource $name" }
+        try {
+            $expected = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $source $name)).Hash
+            if ((Get-FileHash -Algorithm SHA256 -InputStream $stream).Hash -ne $expected) {
+                throw "Installed resource differs from tested source $name"
+            }
+        } finally { $stream.Dispose() }
+    }
+    Write-Output 'PASS installed Windows resources match MCP, voice adapter and configuration'
     $engine = Join-Path $root 'runtime-freefall\Freefall'
     $voice = Join-Path $root 'voice'
     $modules = Join-Path $root 'modules'

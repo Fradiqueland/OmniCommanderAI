@@ -73,8 +73,7 @@ try {
     $browser = Join-Path $temp 'browser'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($browserZip, $browser)
-    & (Join-Path $engine 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'brave_windows.py') (Join-Path $browser 'brave.exe') $summary
-    if ($LASTEXITCODE) { throw 'Brave integration checks failed' }
+    $cases = @((Join-Path $browser 'brave.exe'), $summary)
 
     if ($CompareStt) {
         # Optional CPython 3.13 wheels beside the fixtures, separate from the
@@ -84,9 +83,15 @@ try {
         if ($LASTEXITCODE) { throw 'Failed to verify Freefall local-stt wheels' }
         & (Join-Path $engine 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'voice_parakeet.py') $temp
         if ($LASTEXITCODE) { throw 'Local model comparison failed' }
-        & $probe (Join-Path $portable 'OmniCommanderAI.exe') $voice $temp --score
+        $alternative = & $probe (Join-Path $portable 'OmniCommanderAI.exe') $voice $temp --score
+        $alternative
         if ($LASTEXITCODE) { throw 'Unexpected classification with Parakeet v3' }
+        $report = Join-Path $temp 'parakeet.log'
+        $alternative | Set-Content -LiteralPath $report -Encoding UTF8
+        $cases += $report
     }
+    & (Join-Path $engine 'brain\python\python.exe') -I -B -X utf8 (Join-Path $PSScriptRoot 'brave_windows.py') @cases
+    if ($LASTEXITCODE) { throw 'Brave integration checks failed' }
 } finally {
     $env:LOCALAPPDATA = $previousLocal
     [Net.ServicePointManager]::SecurityProtocol = $previousTls

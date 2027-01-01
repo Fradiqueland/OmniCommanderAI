@@ -64,14 +64,23 @@ def _kind(pid, port):
     fields = dict(item.split("=", 1) for item in info.split("\0") if "=" in item)
     if os.path.normcase(fields.get("ExecutablePath", "")) != os.path.normcase(sys.executable):
         return None
-    cmd = fields.get("CommandLine", "")
+    return _command_kind(fields.get("CommandLine", ""), port)
+
+
+def _command_kind(cmd, port):
+    # Match the script or module being executed, never a lookalike argument
+    # passed to an unrelated script in the same interpreter.
+    start = re.match(r'\s*(?:"[^"]+"|[^\s"]+)\s+(?:(?:-[IBuEsO]+|-X\s*utf8(?:=[01])?)\s+)*', cmd)
+    if not start:
+        return None
+    target = cmd[start.end():].strip()
     voice = Path(os.environ["LOCALAPPDATA"]) / "FreefallVoz" / "ligacao.py"
-    if any(re.search(r'\s"?' + re.escape(str(path)) + r'"?\s+' + str(port) + r'\s*\Z', cmd, re.I)
-           for path in (voice, ROOT / "ligacao.py")):
-        return "voz"
-    if re.search(r"\s-m\s+freefall\.cli\s+serve(?:\s|$)", cmd, re.I):
-        match = re.search(r"\s--port[= ]+(\d+)(?:\s|$)", cmd)
-        if port == (int(match[1]) if match else 8765):
+    for path in (voice, ROOT / "ligacao.py"):
+        if re.fullmatch(r'("?)' + re.escape(str(path)) + r'\1\s+' + str(port), target, re.I):
+            return "voz"
+    if re.match(r"-m\s+freefall\.cli\s+serve(?:\s|$)", target, re.I):
+        ports = re.findall(r"\s--port(?:=|\s+)([0-9]{1,5})(?=\s|$)", target)
+        if len(ports) == len(re.findall(r"\s--port\b", target)) <= 1 and port == (int(ports[0]) if ports else 8765):
             return "freefall"
     return None
 
@@ -94,15 +103,19 @@ def _candidates():
             continue
         try:
             with path.open("rb") as handle:
-                endpoint = json.loads(handle.read(4097))
+                raw = handle.read(4097)
         except FileNotFoundError:
             continue
+        if len(raw) > 4096:
+            raise ValueError
+        endpoint = json.loads(raw)
         control = endpoint.get("port") if isinstance(endpoint, dict) else None
-        if type(control) is not int or not 1 <= control <= 65535:
+        if (type(control) is not int or not 1 <= control <= 65535
+                or not isinstance(endpoint.get("token"), str) or not endpoint["token"]):
             continue
         for pid in owners:
             if (control, pid) in listening and (kind := _kind(pid, port)):
-                yield dict(kind=kind, port=port, control=control)
+                yield dict(kind=kind, port=port, control=control, pid=pid)
 
 
 def active():
@@ -128,7 +141,10 @@ class PrivateBridge(Bridge):
         if not conn: raise ValueError("A sessão terminou.")
         reader,writer,token=conn
         try:
-            if writer.get_extra_info("peername")[1]!=row["control"]: raise ValueError("A sessão mudou.")
+            # A reused port must not receive a credential or a pending operation.
+            if (writer.get_extra_info("peername")[:2] != ("127.0.0.1", row["control"])
+                    or await asyncio.to_thread(active) != row):
+                raise ValueError("A sessão mudou.")
             writer.write(json.dumps(dict(op=op,token=token,**args)).encode()+b"\n")
             await writer.drain()
             data=json.loads(await asyncio.wait_for(reader.readline(),timeout=100))

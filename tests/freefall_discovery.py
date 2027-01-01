@@ -40,7 +40,7 @@ def connected(script):
         try:
             control = int(proc.stdout.readline())
             endpoint.write_text(json.dumps({"port": control, "token": "synthetic-only"}), encoding="utf-8")
-            yield {"kind": "voz", "port": port, "control": control}
+            yield {"kind": "voz", "port": port, "control": control, "pid": proc.pid}
         finally:
             if proc.poll() is None:
                 proc.terminate()
@@ -71,20 +71,35 @@ def exercise(work):
         assert app["active"]() is None
         stale.unlink()
         print("PASS Windows Freefall discovery without a client and with a stale file", flush=True)
+        decoy = work / "other.py"
+        shutil.copyfile(__file__, decoy)
+        with connected(decoy):
+            assert app["active"]() is None
         with connected(script) as live:
             rows = list(app["_candidates"]())
             assert rows == [live], "Missing or extra Windows fixture"
             assert app["active"]() == live
-            with connected(script):
+            assert asyncio.run(app["freefall_status"]()) == {
+                "mcp": "stdio", "connected": True, "client": "voz", "desktop_fallback": False}
+            with connected(script) as other:
                 try:
                     app["active"]()
                 except ValueError as exc:
                     assert "várias sessões" in str(exc)
                 else:
                     raise AssertionError("Ambiguous clients must be rejected")
+                # A control listener on a second PID cannot prove ownership of the first session.
+                endpoint = socket_path(live["port"])
+                original = endpoint.read_bytes()
+                try:
+                    endpoint.write_text(json.dumps({"port": other["control"], "token": "fixture"}), encoding="utf-8")
+                    assert app["active"]() == other
+                finally:
+                    endpoint.write_bytes(original)
             assert asyncio.run(bridge.call("tasks")) == [{"id": "fixture"}]
         assert asyncio.run(bridge.call("tasks")) == []
     print("PASS Windows Freefall active client, ambiguous clients, loopback request and disconnection")
+    print("PASS Windows Freefall ignored a different script and mismatched process owners")
 
 
 if __name__ == "__main__":

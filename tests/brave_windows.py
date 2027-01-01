@@ -33,7 +33,7 @@ PAGE = """(async () => {
 })()"""
 
 
-async def exercise(socket, profile, recognized):
+async def exercise(socket, profile, cases):
     ids = itertools.count(1)
     session = None
 
@@ -64,13 +64,13 @@ async def exercise(socket, profile, recognized):
 
     controls = await evaluate(PAGE)
     assert controls and set(controls) == set(COLORS)
-    for label, names, by_element in (("known", COLORS, False), ("element", COLORS, True),
-                                      ("synthetic voice", recognized, False)):
+    for label, names, by_element, lose_last in cases:
         if not names:
             raise AssertionError("No matching voice targets")
         await evaluate("window.events = []")
         positions = [tuple(controls[name]) for name in names + ["azul"]]
-        await check_clicks(adapter(profile), positions, click, count=len(names), by_element=by_element)
+        await check_clicks(adapter(profile), positions, click, count=len(names),
+                           by_element=by_element, lose_last=lose_last)
         received = await evaluate("window.events")
         assert received == [[name, True] for name in names], (names, received)
         print("PASS Brave", label, "trusted clicks", len(names), "no extra input")
@@ -78,12 +78,32 @@ async def exercise(socket, profile, recognized):
     await call("Browser.close")
 
 
-async def main(program, summary):
-    rows = re.findall(r"pt-PT (\d\d) expected (\w+) detected (\w+)", summary.read_text(encoding="utf-8"))
+def classifications(summary, prefix):
+    rows = re.findall(r"(?m)^" + re.escape(prefix) + r"pt-PT (\d\d) expected (\w+) detected (\w+)$",
+                      summary.read_text(encoding="utf-8-sig"))
     expected = (COLORS + ["stop"]) * 3 + ["none", "none"]
     assert [(i, k) for i, k, _ in rows] == [(f"{n:02d}", color) for n, color in enumerate(expected)]
     assert all(got in ("none", want) for _, want, got in rows)
-    recognized = [got for _, _, got in rows if got in COLORS]
+    return [got for _, _, got in rows]
+
+
+def voice_cases(summary, comparison=None):
+    labels = classifications(summary, "")
+    cases = [("known", COLORS, False, True), ("element", COLORS, True, True),
+             ("synthetic voice", [got for got in labels if got in COLORS], False, True)]
+    if comparison:
+        other = classifications(comparison, "Parakeet ")
+        # Never combine different takes, supply a missing target or infer a stop.
+        for take in range(3):
+            group = other[4 * take:4 * take + 4]
+            if group == COLORS + ["stop"]:
+                cases.append((f"Parakeet take {take+1} with stop", group[:3], True, False))
+        assert len(cases) > 3, "No complete Portuguese sequence with a recognized stop"
+    return cases
+
+
+async def main(program, summary, comparison=None):
+    cases = voice_cases(summary, comparison)
     with tempfile.TemporaryDirectory() as profile:
         command = [str(program), "--headless=new", "--no-first-run", "--disable-sync", "--disable-extensions",
                    "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",
@@ -100,7 +120,7 @@ async def main(program, summary):
             port, route = path.read_text().splitlines()
             assert 0 < int(port) < 65536 and re.fullmatch(r"/devtools/browser/[\da-f-]+", route)
             async with connect(f"ws://127.0.0.1:{int(port)}{route}", proxy=None, open_timeout=10) as socket:
-                await asyncio.wait_for(exercise(socket, profile, recognized), timeout=60)
+                await asyncio.wait_for(exercise(socket, profile, cases), timeout=60)
         finally:
             try:
                 browser.wait(10)
@@ -110,4 +130,4 @@ async def main(program, summary):
 
 
 if __name__ == "__main__":
-    asyncio.run(main(Path(sys.argv[1]), Path(sys.argv[2])))
+    asyncio.run(main(*map(Path, sys.argv[1:])))

@@ -16,6 +16,8 @@ Controla uma janela pelo microfone, organiza ficheiros e usa ferramentas MCP na 
 4. Para usar o assistente e o controlo visual, inicia sessão no Codex da Microsoft Store com a tua conta do ChatGPT. Em **Preferências**, escolhe **Verificar conta Codex**. O fornecedor visual herda o modelo e o nível de raciocínio que o Codex aplicar à sessão.
 5. Experimenta primeiro **Simular** com uma janela sem dados confidenciais. Usa **Executar** para permitir ações reais.
 
+**Já tens os módulos opcionais instalados?** A preparação mantém as versões reconhecidas. Em instalações de raiz, este ramo usa o Freefall 0.6.0 e o Desktop Commander MCP 0.3.9. Consulta como [atualizar o Freefall](docs/modules.md#atualizar-o-motor-privado) ou o [Desktop Commander MCP](docs/modules.md#desktop-commander-mcp) com cópia de segurança.
+
 A aplicação inicia manualmente. A escuta e o botão flutuante começam desligados. Para instalar um atalho no menu Iniciar, segue o [guia de instalação](docs/updates.md).
 
 ## Uma caixa para voz e texto
@@ -34,9 +36,17 @@ O assistente planeia operações locais de listagem, pesquisa, leitura, criaçã
 
 ### Conversa contínua
 
-Com **Executar após ditado** e **Conversa contínua** ativos, a escuta regressa depois de uma tarefa bem-sucedida. A pausa entre frases é configurável. Não há limite de silêncio entre comandos. Uma frase com 30 segundos fica para revisão. A voz direta numa janela autorizada pode executar ações sem novo clique. Os planos combinados mantêm uma confirmação explícita.
+Com **Executar após ditado** e **Conversa contínua** ativos, a escuta regressa depois de uma tarefa bem-sucedida. No Brave, com o Freefall 0.6.0, também pode regressar quando o cliente confirma o envio de um clique e o efeito na página fica por verificar. **Confere a página antes de repetir a ordem.** O OmniCommander mantém a tarefa por confirmar e não avança para outros passos do plano.
 
-O sinal ascendente indica que podes voltar a falar. Diz **«Terminar conversa»** para desligar a escuta e ouvir o sinal descendente. Durante a execução visual podes premir Esc duas vezes. **Parar tarefas** cancela as tarefas locais ativas e revoga a autorização da janela. Não desfaz ações já efetuadas e não controla instâncias MCP iniciadas por outros programas.
+A pausa entre frases é configurável. Não há limite de silêncio entre comandos. Uma frase com 30 segundos fica para revisão. A voz direta numa janela autorizada pode executar ações sem novo clique. Os planos combinados mantêm uma confirmação explícita.
+
+O sinal ascendente indica que podes voltar a falar. Diz **«Terminar conversa»** para desligar a escuta. Se os sinais estiverem ativos, ouves o sinal descendente.
+
+Se o texto mencionar o microfone e a aplicação não identificar uma ordem de paragem, a escuta para e o pedido fica no ecrã para revisão. Podes corrigir o texto antes de escolher **Executar**, ou apagá-lo. Esta proteção só se aplica ao ditado.
+
+**Confirma que a escuta parou.** Se ainda vires **A ouvir**, clica em **Parar**. Nos [ensaios com voz sintética](docs/validation.md#voz-e-brave) houve frases de paragem e pedidos de clique que a aplicação não reconheceu. Antes de ativares **Executar após ditado**, experimenta os teus comandos em **Simular** e lê o texto que aparece.
+
+Durante a execução visual podes premir Esc duas vezes. **Parar tarefas** cancela as tarefas locais ativas e revoga a autorização da janela. Não desfaz ações já efetuadas e não controla instâncias MCP iniciadas por outros programas.
 
 ## Clientes de inteligência artificial
 

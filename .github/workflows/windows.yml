@@ -1,6 +1,23 @@
 name: Windows x64
 on:
   workflow_dispatch:
+    inputs:
+      freefall_images:
+        description: 'Validar as seis imagens MSI e as cinco atualizações do Freefall'
+        type: boolean
+        default: false
+      full_modules:
+        description: 'Preparar os três módulos de raiz e atualizar o pacote npm numa pasta temporária'
+        type: boolean
+        default: false
+      voice_pt:
+        description: 'Medir o ditado em português de Portugal e testar cliques numa página de ensaio do Brave'
+        type: boolean
+        default: false
+      compare_stt:
+        description: 'Comparar Whisper e Parakeet v3 em 32 amostras e mais 32 frases a três ritmos (mais de 670 MB)'
+        type: boolean
+        default: false
   push:
     branches: [main]
 permissions:
@@ -8,18 +25,32 @@ permissions:
 jobs:
   portable:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Compilar e testar
         shell: powershell
         run: .\Build.ps1 -Test
-      - uses: actions/upload-artifact@v4
+      - name: Validar a atualização do Freefall no Windows
+        if: github.event_name == 'workflow_dispatch' && inputs.freefall_images
+        shell: powershell
+        run: .\tests\Freefall.Image.Tests.ps1
+      - name: Medir a voz em português e testar o Brave em Windows
+        if: github.event_name == 'workflow_dispatch' && (inputs.voice_pt || inputs.compare_stt)
+        shell: powershell
+        env:
+          COMPARE_STT: ${{ inputs.compare_stt }}
+        run: .\tests\Voice.Windows.Tests.ps1 -CompareStt:($env:COMPARE_STT -eq 'true')
+      - name: Testar o pacote completo em pastas temporárias
+        if: github.event_name == 'workflow_dispatch' && inputs.full_modules
+        shell: powershell
+        run: .\tests\Install.Modules.Tests.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: OmniCommanderAI-Windows-x64
           path: dist/*.zip

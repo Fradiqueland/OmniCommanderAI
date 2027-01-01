@@ -4,7 +4,7 @@ O painel **Ferramentas** apresenta as operações nativas e as dos [módulos ins
 
 ## Primeira consulta
 
-1. Abre **Ferramentas** e escolhe **Ligar ferramentas**. Confirma o arranque dos módulos locais de confiança. O Desktop Commander MCP 0.3.7 pode descarregar o Chrome para produzir PDF se não encontrar Chrome ou Chromium.
+1. Abre **Ferramentas** e escolhe **Ligar ferramentas**. Confirma o arranque dos módulos locais de confiança. O Desktop Commander MCP 0.3.9 pode descarregar o Chrome para produzir PDF se não encontrar Chrome ou Chromium.
 2. Escolhe `omni_status` na lista. Conserva `{}` nos argumentos. O painel da direita apresenta a descrição e o esquema fornecidos pelo módulo.
 3. Escolhe **Rever e executar**. A janela mostra o nome e os argumentos que vão ser enviados. **Cancelar** fecha a janela sem enviar o pedido. **Executar uma vez** pede o estado local e mostra o resultado em texto.
 4. Com o módulo Desktop Commander, escolhe `list_directory`. O exemplo sugere a pasta Documentos da tua conta. Altera o caminho se preferires e volta a confirmar. **Exemplo** repõe os argumentos de partida e substitui a edição atual.

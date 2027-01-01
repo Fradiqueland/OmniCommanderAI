@@ -76,6 +76,10 @@ function Check-Update($Code, $ExpectedTests, $Scenario='normal', [switch]$Apply,
 
 try {
     $env:LOCALAPPDATA = $root
+    $settings = Join-Path $root 'OmniCommanderAI/preferences.json'
+    $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $settings))
+    [IO.File]::WriteAllText($settings, '{"Pause":2,"Extra":"preservar"}')
+    $before = (Get-FileHash -LiteralPath $settings).Hash
     $package = Join-Path $root 'package'
     $fresh = Join-Path $root 'new/OmniCommanderAI.exe'
     New-Fixture '0.1.0.0' (Join-Path $package 'OmniCommanderAI.exe')
@@ -88,6 +92,7 @@ try {
     if ($fixture.tests -ne 1 -or !(Test-Path -LiteralPath (Join-Path $app 'scripts/Modules.ps1'))) {
         throw 'Incomplete installation'
     }
+    if ((Get-FileHash -LiteralPath $settings).Hash -ne $before) { throw 'Installer changed settings' }
     Check-Update 0 0
     $fixture.tag='v0.1.1-rc'
     Check-Update 1 0
@@ -106,7 +111,8 @@ try {
     if ([Reflection.AssemblyName]::GetAssemblyName($previous).Version.ToString() -ne '0.1.0.0') {
         throw 'Missing backup'
     }
-    Write-Output 'PASS installer and 10 update scenarios'
+    if ((Get-FileHash -LiteralPath $settings).Hash -ne $before) { throw 'Update changed settings' }
+    Write-Output 'PASS installer, 10 update scenarios and settings preservation'
 } finally {
     $env:LOCALAPPDATA = $profilePath
     [Net.ServicePointManager]::SecurityProtocol = $originalTls

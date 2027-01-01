@@ -340,6 +340,19 @@ partial class Voz : Form {
   }
   return true;
  }
+ internal enum DictationAction { Stop, Cancel, Review, ReviewMicrophone, Execute }
+ internal static DictationAction AssessDictation(string result,bool automatic){
+  if(StopPhrase(result))return DictationAction.Stop;
+  if(result.Length>1500||!result.Any(char.IsLetterOrDigit)||result.StartsWith("[")||result.StartsWith("(")||result.StartsWith("<")||
+    new[]{"cancelar","cancela","parar","para","anular"}.Contains(result.TrimEnd('.','!','?',',').ToLowerInvariant()))
+   return DictationAction.Cancel;
+  if(!automatic)return DictationAction.Review;
+  // A missed "des" in "desliga o microfone" reverses the meaning. Never infer
+  // intent or send ambiguous microphone requests to the provider automatically.
+  if(System.Text.RegularExpressions.Regex.IsMatch(result.ToLowerInvariant(),@"\bmicro[\s-]*(?:fone|phone)s?\b"))
+   return DictationAction.ReviewMicrophone;
+  return DictationAction.Execute;
+ }
  async Task Transcribe(byte[] data,bool limit){
   var dest=apps.SelectedItem as Target;
   bool automatic=auto.Checked&&!limit;
@@ -348,7 +361,8 @@ partial class Voz : Form {
    string result=await Task.Run(()=>Motor.Dictate(data));
    if(closing||IsDisposed||aborted)return;
    result=result.Trim();
-   if(StopPhrase(result)){
+   var action=AssessDictation(result,automatic);
+   if(action==DictationAction.Stop){
     request.Clear();log.Text="Escuta terminada. Microfone desligado.";
     if(signal.Checked&&audio==null&&!timer.Enabled){
      bool played=false;
@@ -357,12 +371,14 @@ partial class Voz : Form {
     }
     return;
    }
-   if(result.Length>1500||!result.Any(char.IsLetterOrDigit)||result.StartsWith("[")||result.StartsWith("(")||result.StartsWith("<")||
-     new[]{"cancelar","cancela","parar","para","anular"}.Contains(result.TrimEnd('.','!','?',',').ToLowerInvariant())){
+   if(action==DictationAction.Cancel){
       request.Clear();log.Text="Ditado cancelado ou sem comando reconhecido.";return;
    }
    request.Text=result;
-   if(!automatic){
+   if(action==DictationAction.ReviewMicrophone){
+    log.Text="A escuta parou. O ditado menciona o microfone. Confere o texto antes de clicares em Executar.";return;
+   }
+   if(action!=DictationAction.Execute){
     log.Text=limit?"A gravação atingiu 30 segundos. Revê o pedido antes de executar.":"Revê o texto e clica em Executar.";return;
    }
    if(dest!=apps.SelectedItem||!CanDictate(dest)){log.Text="A aplicação mudou. Execução cancelada.";return;}

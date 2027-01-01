@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       compare_stt:
-        description: 'Incluir o ensaio de voz e comparar o Whisper com o Parakeet v3 do Freefall em 32 frases sintéticas (mais de 670 MB)'
+        description: 'Comparar Whisper e Parakeet v3 em 32 amostras e mais 32 frases a três ritmos (mais de 670 MB)'
         type: boolean
         default: false
   push:

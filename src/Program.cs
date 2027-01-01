@@ -89,6 +89,13 @@ namespace Omni {
             // No microphone, external providers, network or active window required for core tests.
             if(!Voz.StopPhrase("Omni, terminar conversa!")||!Voz.StopPhrase("Termina a conversa.")||
                !Voz.StopPhrase("Por favor, parar.")||Voz.StopPhrase("escreve terminar conversa no documento")||
+               Voz.AssessDictation("Desliga o microfone.",true)!=Voz.DictationAction.Stop||
+               Voz.AssessDictation("Liga o microfone.",true)!=Voz.DictationAction.ReviewMicrophone||
+               Voz.AssessDictation("Não desligues o microfone!",true)!=Voz.DictationAction.ReviewMicrophone||
+               Voz.AssessDictation("O MICRO-PHONE.",true)!=Voz.DictationAction.ReviewMicrophone||
+               Voz.AssessDictation("[silêncio]",true)!=Voz.DictationAction.Cancel||
+               Voz.AssessDictation("Clica no botão azul.",false)!=Voz.DictationAction.Review||
+               Voz.AssessDictation("Clica no botão azul.",true)!=Voz.DictationAction.Execute||
                !Motor.ClickRequest("Clica no botão")||Motor.ClickRequest("não cliques")||
                Motor.Quote("a \"b\"")!="\"a \\\"b\\\"\""||Preferences.Parse("{\"Pause\":2}").Pause!=2||
                !Encoding.UTF8.GetString(Resource("voz.toml")).Contains("confirmations = true")||

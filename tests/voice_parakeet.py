@@ -34,7 +34,9 @@ def compare(work):
     recognizer = speech.Model(spec)
     load_ms = round((time.monotonic() - start) * 1000)
     timings = []
-    for directory, count in ((work, 14), (work / "extra", 18)):
+    groups = [(work, 14), (work / "extra", 18)]
+    groups.extend((work / f"stress-{scale}", 32) for scale in (85, 100, 115))
+    for directory, count in groups:
         files = sorted(directory.glob("*.pcm.wav"))
         assert len(files) == count
         for file in files:
@@ -47,7 +49,8 @@ def compare(work):
             # The packaged C# classifier scores these. Never send them to a provider.
             file.with_suffix(".txt").write_text(text, encoding="utf-8")
     print("PASS Parakeet v3, 32 synthetic inputs, load ms", load_ms,
-          "median inference ms", statistics.median(timings))
+          "median inference ms", statistics.median(timings[:32]))
+    print("PASS Parakeet v3, 96 additional stress inputs, median inference ms", statistics.median(timings[32:]))
 
 
 if __name__ == "__main__":

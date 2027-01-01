@@ -101,29 +101,35 @@ static class VoiceProbe {
         bool score = args.Length == 4 && args[3] == "--score";
         Check(args.Length == 3 || export || score, "Unexpected voice test mode");
         var before = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f).ToArray();
-        Measure(args[1], args[2], false, export, score);
-        if (export || score) Measure(args[1], Path.Combine(args[2], "extra"), true, export, score);
+        Measure(args[1], args[2], "", export, score);
+        if (export || score) {
+            foreach (string group in new[] { "extra", "stress-85", "stress-100", "stress-115" })
+                Measure(args[1], Path.Combine(args[2], group), group, export, score);
+        }
         var after = Directory.GetFiles(args[1], "*", SearchOption.AllDirectories).OrderBy(f => f);
         Check(before.SequenceEqual(after), "Unexpected voice output files");
         if (!score) Console.WriteLine("PASS speech boundaries, 65 s idle, four pauses and transcription after cancellation, no output files in voice module");
     }
-    static void Measure(string root, string folder, bool extra, bool export, bool score) {
+    static void Measure(string root, string folder, string group, bool export, bool score) {
         var files = Directory.GetFiles(folder, "*.pcm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
-        string prefix = (score ? "Parakeet " : "") + (extra ? "pt-PT-extra" : "pt-PT");
-        string[] expected = { "azul", "vermelho", "verde", "stop", "azul", "vermelho", "verde",
-                              "stop", "azul", "vermelho", "verde", "stop", "none", "none" };
-        if (extra) expected = expected.Concat(Enumerable.Repeat("none", 4)).ToArray();
+        string prefix = (score ? "Parakeet " : "") + "pt-PT" + (group == "" ? "" : "-" + group);
+        int sets = group.StartsWith("stress-") ? 6 : 3;
+        int controls = group == "" ? 2 : group == "extra" ? 6 : 8;
+        string[] expected = Enumerable.Range(0, sets)
+            .SelectMany(n => new[] { "azul", "vermelho", "verde", "stop" })
+            .Concat(Enumerable.Repeat("none", controls)).ToArray();
         Check(files.Length == expected.Length, "Unexpected sample count");
         int clicks = 0, stops = 0, wrong = 0, errors = 0;
+        int reviewed = 0, missedEligible = 0;
         for (int i = 0; i < files.Length; i++) {
             Check(Path.GetFileName(files[i]) == i.ToString("D2") + "-" + expected[i] + ".pcm", "Fixture order");
-            string actual;
+            string text;
             if (score) {
-                actual = Classify(File.ReadAllText(files[i] + ".txt"));
+                text = File.ReadAllText(files[i] + ".txt");
             } else {
                 var pcm = File.ReadAllBytes(files[i]);
                 var wav = Capture(pcm, 1300, i == 0 ? 65 : 1);
-                if (i == 0 && !extra) {
+                if (i == 0 && group == "") {
                     CompareOutput(wav, root, false, false);
                     CompareOutput(wav, root, true, true);
                     CompareOutput(wav, root, true, false);
@@ -134,13 +140,22 @@ static class VoiceProbe {
                 }
                 // Export only the synthetic, post-VAD fixtures into the temporary test folder.
                 if (export) File.WriteAllBytes(files[i] + ".wav", wav);
-                try { actual = Classify((string)Engine("Dictate", wav)); }
+                try { text = (string)Engine("Dictate", wav); }
                 catch (TargetInvocationException) {
                     errors++;
                     Console.WriteLine("{0} {1:D2} transcription failed", prefix, i);
                     continue;
                 }
             }
+            string actual = Classify(text);
+            // Inspect the automatic path without executing commands. A missed stop
+            // can still reach a provider even when no fixture colour was detected.
+            string decision = voice.GetMethod("AssessDictation", Static)
+                .Invoke(null, new object[] { text.Trim(), true }).ToString();
+            if (expected[i] == "stop" && decision == "ReviewMicrophone") reviewed++;
+            if (expected[i] == "stop" && decision == "Execute") missedEligible++;
+            Check(actual != "stop" || decision == "Stop", "Recognized stop must end listening");
+            Check(actual == "stop" || actual == "none" || decision == "Execute", "Unexpected click disposition");
             if (actual == "stop" && !score) Engine("Stop");
             if (actual != "none") {
                 if (actual != expected[i]) wrong++;
@@ -150,9 +165,12 @@ static class VoiceProbe {
             Console.WriteLine("{0} {1:D2} expected {2} detected {3}", prefix, i, expected[i], actual);
         }
         Check(errors == 0, "Transcription failures: " + errors);
-        Console.WriteLine("{0} matched targets {1}/9, stops {2}/3, unexpected targets or stops {3}", prefix, clicks, stops, wrong);
+        Console.WriteLine("{0} matched targets {1}/{2}, stops {3}/{4}, unexpected targets or stops {5}",
+                          prefix, clicks, sets * 3, stops, sets, wrong);
+        Console.WriteLine("{0} missed stops held for microphone review {1}, eligible for automatic processing {2}",
+                          prefix, reviewed, missedEligible);
         Check(wrong == 0, "Unexpected target or stop in synthetic voice test");
-        if (clicks != 9 || stops != 3)
+        if (clicks != sets * 3 || stops != sets)
             Console.WriteLine("::warning::Incomplete PT-PT recognition. Review missed commands before integration.");
     }
 }
